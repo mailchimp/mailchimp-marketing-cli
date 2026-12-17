@@ -1,13 +1,13 @@
 [package]
 name = "mcapi"
-version = "0.0.214"
+version = "0.1.0"
 edition = "2021"
-description = "CLI generator — dynamic command surface from OpenAPI and GraphQL schemas"
+description = "Command-line interface for the Mailchimp Marketing API"
 license = "Apache-2.0"
 repository = "https://github.com/mailchimp/mailchimp-marketing-cli"
 homepage = "https://github.com/mailchimp/mailchimp-marketing-cli"
-authors = ["Fern <hey@buildwithfern.com>"]
-keywords = ["cli", "openapi", "graphql", "fern", "codegen"]
+authors = ["Mailchimp"]
+keywords = ["mailchimp", "marketing", "email", "api", "cli"]
 categories = ["command-line-utilities", "web-programming"]
 
 [lib]

@@ -7,14 +7,12 @@ Full command reference for `mcapi`.
 - [`mcapi account-exports`](#mcapi-account-exports)
 - [`mcapi activity-feed`](#mcapi-activity-feed)
 - [`mcapi audiences`](#mcapi-audiences)
-- [`mcapi auth`](#mcapi-auth)
 - [`mcapi authorized-apps`](#mcapi-authorized-apps)
 - [`mcapi automations`](#mcapi-automations)
 - [`mcapi batch-webhooks`](#mcapi-batch-webhooks)
 - [`mcapi batches`](#mcapi-batches)
 - [`mcapi campaign-folders`](#mcapi-campaign-folders)
 - [`mcapi campaigns`](#mcapi-campaigns)
-- [`mcapi completion`](#mcapi-completion)
 - [`mcapi connected-sites`](#mcapi-connected-sites)
 - [`mcapi conversations`](#mcapi-conversations)
 - [`mcapi customer-journeys`](#mcapi-customer-journeys)
@@ -23,7 +21,6 @@ Full command reference for `mcapi`.
 - [`mcapi file-manager`](#mcapi-file-manager)
 - [`mcapi landing-pages`](#mcapi-landing-pages)
 - [`mcapi lists`](#mcapi-lists)
-- [`mcapi man`](#mcapi-man)
 - [`mcapi ping`](#mcapi-ping)
 - [`mcapi reporting`](#mcapi-reporting)
 - [`mcapi reports`](#mcapi-reports)
@@ -224,40 +221,6 @@ Forget Contact
 |------|------|----------|-------------|
 | `--audience-id` | `string` | Yes | The unique ID for the audience. |
 | `--contact-id` | `string` | Yes | The unique id for the contact. |
-
-<!-- fern:cli:start -->
----
-
-### `mcapi auth`
-
-#### `mcapi auth login`
-
-Authenticate this CLI (runs the declared OAuth flow, or pastes a token)
-
-| Flag | Type | Required | Description |
-|------|------|----------|-------------|
-| `--from-env` | `bool` | No | Capture the credential from this CLI's own environment variables into the active profile's keyring slot, instead of reading it from stdin |
-| `--with-token` | `bool` | No | Bypass any declared OAuth flow; read a token from stdin into the keyring |
-| `--scheme` | `scheme` | No | Auth scheme name (required when multiple are declared) |
-| `--no-browser` | `bool` | No | Don't auto-open a browser (PKCE / device-code flows) |
-
-#### `mcapi auth logout`
-
-Remove stored credentials from the keyring
-
-| Flag | Type | Required | Description |
-|------|------|----------|-------------|
-| `--scheme` | `scheme` | No | Auth scheme name (required when multiple are declared) |
-
-#### `mcapi auth status`
-
-Show every credential source for each declared scheme
-
-| Flag | Type | Required | Description |
-|------|------|----------|-------------|
-| `--json` | `bool` | No | Emit machine-readable JSON (for agents) |
-
-<!-- fern:cli:end -->
 
 ---
 
@@ -1092,19 +1055,6 @@ Set campaign content
 | `--html` | `string` | No | The raw HTML for the campaign. |
 | `--plain-text` | `string` | No | The plain-text portion of the campaign. If left unspecified, we'll generate this automatically. |
 | `--variate-contents` | `object[]` | No | Content options for multivariate campaigns. |
-
-<!-- fern:cli:start -->
----
-
-### `mcapi completion`
-
-Set up tab completion
-
-| Flag | Type | Required | Description |
-|------|------|----------|-------------|
-| `<shell>` | `shell` | No | Print the script for this shell (bash, zsh, fish, powershell, elvish). Omit to enable completion for the shell you're using |
-
-<!-- fern:cli:end -->
 
 ---
 
@@ -3868,15 +3818,6 @@ Add or update list member
 | `--timestamp-opt` | `string` | No |  |
 | `--timestamp-signup` | `string` | No |  |
 | `--vip` | `boolean` | No | [VIP status](https://mailchimp.com/help/designate-and-send-to-vip-contacts/) for subscriber. |
-
-<!-- fern:cli:start -->
----
-
-### `mcapi man`
-
-Generate a man page (roff format)
-
-<!-- fern:cli:end -->
 
 ---
 
