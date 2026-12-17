@@ -4,3 +4,4 @@
 .gitattributes
 LICENSE
 NOTICE
+dist-workspace.toml

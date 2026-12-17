@@ -35,3 +35,10 @@ install-updater = false
 default-features = false
 features = ["rustls"]
 macos-sign = true
+
+# GitHub retired the macos-14 runner image, which cargo-dist 0.31 still picks
+# for aarch64-apple-darwin ("The configuration 'macos-14-arm64-us-default' is
+# not supported"). Use the current macOS 26 images for both Mac targets.
+[dist.github-custom-runners]
+aarch64-apple-darwin = "macos-26"
+x86_64-apple-darwin = "macos-26-intel"
