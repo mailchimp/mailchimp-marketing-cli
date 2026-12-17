@@ -13,7 +13,7 @@ pub struct ListSurveyQuestionAnswersQueryRequest {
     pub exclude_fields: Vec<Option<String>>,
     /// Filter survey responses by familiarity of the respondents.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub respondent_familiarity_is: Option<ListSurveyQuestionAnswersRequestRespondentFamiliarityIs>,
+    pub respondent_familiarity_is: Option<ListSurveyQuestionAnswersReportingRequestRespondentFamiliarityIs>,
 }
 
 impl ListSurveyQuestionAnswersQueryRequest {
@@ -27,7 +27,7 @@ impl ListSurveyQuestionAnswersQueryRequest {
 pub struct ListSurveyQuestionAnswersQueryRequestBuilder {
     fields: Option<Vec<Option<String>>>,
     exclude_fields: Option<Vec<Option<String>>>,
-    respondent_familiarity_is: Option<ListSurveyQuestionAnswersRequestRespondentFamiliarityIs>,
+    respondent_familiarity_is: Option<ListSurveyQuestionAnswersReportingRequestRespondentFamiliarityIs>,
 }
 
 impl ListSurveyQuestionAnswersQueryRequestBuilder {
@@ -41,7 +41,7 @@ impl ListSurveyQuestionAnswersQueryRequestBuilder {
         self
     }
 
-    pub fn respondent_familiarity_is(mut self, value: ListSurveyQuestionAnswersRequestRespondentFamiliarityIs) -> Self {
+    pub fn respondent_familiarity_is(mut self, value: ListSurveyQuestionAnswersReportingRequestRespondentFamiliarityIs) -> Self {
         self.respondent_familiarity_is = Some(value);
         self
     }

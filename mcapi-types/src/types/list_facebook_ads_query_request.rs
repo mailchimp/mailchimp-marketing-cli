@@ -19,10 +19,10 @@ pub struct ListFacebookAdsQueryRequest {
     pub offset: Option<i64>,
     /// Returns files sorted by the specified field.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_field: Option<ListFacebookAdsRequestSortField>,
+    pub sort_field: Option<ListFacebookAdsReportingRequestSortField>,
     /// Determines the order direction for sorted results.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_dir: Option<ListFacebookAdsRequestSortDir>,
+    pub sort_dir: Option<ListFacebookAdsReportingRequestSortDir>,
 }
 
 impl ListFacebookAdsQueryRequest {
@@ -38,8 +38,8 @@ pub struct ListFacebookAdsQueryRequestBuilder {
     exclude_fields: Option<Vec<Option<String>>>,
     count: Option<i64>,
     offset: Option<i64>,
-    sort_field: Option<ListFacebookAdsRequestSortField>,
-    sort_dir: Option<ListFacebookAdsRequestSortDir>,
+    sort_field: Option<ListFacebookAdsReportingRequestSortField>,
+    sort_dir: Option<ListFacebookAdsReportingRequestSortDir>,
 }
 
 impl ListFacebookAdsQueryRequestBuilder {
@@ -63,12 +63,12 @@ impl ListFacebookAdsQueryRequestBuilder {
         self
     }
 
-    pub fn sort_field(mut self, value: ListFacebookAdsRequestSortField) -> Self {
+    pub fn sort_field(mut self, value: ListFacebookAdsReportingRequestSortField) -> Self {
         self.sort_field = Some(value);
         self
     }
 
-    pub fn sort_dir(mut self, value: ListFacebookAdsRequestSortDir) -> Self {
+    pub fn sort_dir(mut self, value: ListFacebookAdsReportingRequestSortDir) -> Self {
         self.sort_dir = Some(value);
         self
     }

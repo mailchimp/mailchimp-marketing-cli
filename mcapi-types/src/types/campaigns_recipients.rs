@@ -23,6 +23,9 @@ pub struct CampaignsRecipients {
     /// A description of the [segment](https://mailchimp.com/help/create-and-send-to-a-segment/) used for the campaign. Formatted as a string marked up with HTML.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub segment_text: Option<String>,
+    /// The segments the campaign is sent to or excludes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub segments: Option<CampaignsRecipientsSegments>,
 }
 
 impl CampaignsRecipients {
@@ -40,6 +43,7 @@ pub struct CampaignsRecipientsBuilder {
     recipient_count: Option<i64>,
     segment_opts: Option<CampaignsRecipientsSegmentOpts>,
     segment_text: Option<String>,
+    segments: Option<CampaignsRecipientsSegments>,
 }
 
 impl CampaignsRecipientsBuilder {
@@ -73,6 +77,11 @@ impl CampaignsRecipientsBuilder {
         self
     }
 
+    pub fn segments(mut self, value: CampaignsRecipientsSegments) -> Self {
+        self.segments = Some(value);
+        self
+    }
+
     /// Consumes the builder and constructs a [`CampaignsRecipients`].
     pub fn build(self) -> Result<CampaignsRecipients, BuildError> {
         Ok(CampaignsRecipients {
@@ -82,6 +91,7 @@ impl CampaignsRecipientsBuilder {
             recipient_count: self.recipient_count,
             segment_opts: self.segment_opts,
             segment_text: self.segment_text,
+            segments: self.segments,
         })
     }
 }

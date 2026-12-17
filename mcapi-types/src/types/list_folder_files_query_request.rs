@@ -31,10 +31,10 @@ pub struct ListFolderFilesQueryRequest {
     pub since_created_at: Option<String>,
     /// Returns files sorted by the specified field.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_field: Option<ListFolderFilesRequestSortField>,
+    pub sort_field: Option<ListFolderFilesFileManagerRequestSortField>,
     /// Determines the order direction for sorted results.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_dir: Option<ListFolderFilesRequestSortDir>,
+    pub sort_dir: Option<ListFolderFilesFileManagerRequestSortDir>,
 }
 
 impl ListFolderFilesQueryRequest {
@@ -54,8 +54,8 @@ pub struct ListFolderFilesQueryRequestBuilder {
     created_by: Option<String>,
     before_created_at: Option<String>,
     since_created_at: Option<String>,
-    sort_field: Option<ListFolderFilesRequestSortField>,
-    sort_dir: Option<ListFolderFilesRequestSortDir>,
+    sort_field: Option<ListFolderFilesFileManagerRequestSortField>,
+    sort_dir: Option<ListFolderFilesFileManagerRequestSortDir>,
 }
 
 impl ListFolderFilesQueryRequestBuilder {
@@ -99,12 +99,12 @@ impl ListFolderFilesQueryRequestBuilder {
         self
     }
 
-    pub fn sort_field(mut self, value: ListFolderFilesRequestSortField) -> Self {
+    pub fn sort_field(mut self, value: ListFolderFilesFileManagerRequestSortField) -> Self {
         self.sort_field = Some(value);
         self
     }
 
-    pub fn sort_dir(mut self, value: ListFolderFilesRequestSortDir) -> Self {
+    pub fn sort_dir(mut self, value: ListFolderFilesFileManagerRequestSortDir) -> Self {
         self.sort_dir = Some(value);
         self
     }

@@ -13,7 +13,7 @@ pub struct ListMessagesQueryRequest {
     pub exclude_fields: Vec<Option<String>>,
     /// Whether a conversation message has been marked as read.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub is_read: Option<ListMessagesRequestIsRead>,
+    pub is_read: Option<ListMessagesConversationsRequestIsRead>,
     /// Restrict the response to messages created before the set time. Uses ISO 8601 time format: 2015-10-21T15:41:36+00:00.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(default)]
@@ -37,7 +37,7 @@ impl ListMessagesQueryRequest {
 pub struct ListMessagesQueryRequestBuilder {
     fields: Option<Vec<Option<String>>>,
     exclude_fields: Option<Vec<Option<String>>>,
-    is_read: Option<ListMessagesRequestIsRead>,
+    is_read: Option<ListMessagesConversationsRequestIsRead>,
     before_timestamp: Option<DateTime<FixedOffset>>,
     since_timestamp: Option<DateTime<FixedOffset>>,
 }
@@ -53,7 +53,7 @@ impl ListMessagesQueryRequestBuilder {
         self
     }
 
-    pub fn is_read(mut self, value: ListMessagesRequestIsRead) -> Self {
+    pub fn is_read(mut self, value: ListMessagesConversationsRequestIsRead) -> Self {
         self.is_read = Some(value);
         self
     }

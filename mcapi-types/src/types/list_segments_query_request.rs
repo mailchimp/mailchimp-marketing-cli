@@ -43,7 +43,7 @@ pub struct ListSegmentsQueryRequest {
     pub before_updated_at: Option<String>,
     /// Exclude results based on segment type. For example, use `exclude_type=static` to exclude tags from the response.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub exclude_type: Option<ListSegmentsRequestExcludeType>,
+    pub exclude_type: Option<ListSegmentsListsRequestExcludeType>,
 }
 
 impl ListSegmentsQueryRequest {
@@ -67,7 +67,7 @@ pub struct ListSegmentsQueryRequestBuilder {
     include_unsubscribed: Option<bool>,
     since_updated_at: Option<String>,
     before_updated_at: Option<String>,
-    exclude_type: Option<ListSegmentsRequestExcludeType>,
+    exclude_type: Option<ListSegmentsListsRequestExcludeType>,
 }
 
 impl ListSegmentsQueryRequestBuilder {
@@ -131,7 +131,7 @@ impl ListSegmentsQueryRequestBuilder {
         self
     }
 
-    pub fn exclude_type(mut self, value: ListSegmentsRequestExcludeType) -> Self {
+    pub fn exclude_type(mut self, value: ListSegmentsListsRequestExcludeType) -> Self {
         self.exclude_type = Some(value);
         self
     }

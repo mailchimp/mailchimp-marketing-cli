@@ -19,7 +19,7 @@ pub struct ListEcommerceProductActivityQueryRequest {
     pub offset: Option<i64>,
     /// Returns files sorted by the specified field.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_field: Option<ListEcommerceProductActivityRequestSortField>,
+    pub sort_field: Option<ListEcommerceProductActivityReportsRequestSortField>,
 }
 
 impl ListEcommerceProductActivityQueryRequest {
@@ -35,7 +35,7 @@ pub struct ListEcommerceProductActivityQueryRequestBuilder {
     exclude_fields: Option<Vec<Option<String>>>,
     count: Option<i64>,
     offset: Option<i64>,
-    sort_field: Option<ListEcommerceProductActivityRequestSortField>,
+    sort_field: Option<ListEcommerceProductActivityReportsRequestSortField>,
 }
 
 impl ListEcommerceProductActivityQueryRequestBuilder {
@@ -59,7 +59,7 @@ impl ListEcommerceProductActivityQueryRequestBuilder {
         self
     }
 
-    pub fn sort_field(mut self, value: ListEcommerceProductActivityRequestSortField) -> Self {
+    pub fn sort_field(mut self, value: ListEcommerceProductActivityReportsRequestSortField) -> Self {
         self.sort_field = Some(value);
         self
     }

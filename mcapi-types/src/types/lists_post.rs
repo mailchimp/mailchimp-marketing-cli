@@ -12,6 +12,11 @@ pub struct ListsPost {
     /// A unique ID for the contact record.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub contact_id: Option<String>,
+    /// The date and time the contact was added to the audience, in ISO 8601 format. This value does not change when the opt-in or signup timestamp is updated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
+    #[serde(with = "crate::core::flexible_datetime::offset::option")]
+    pub date_added: Option<DateTime<FixedOffset>>,
     /// Email address for a subscriber.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub email_address: Option<String>,
@@ -97,6 +102,7 @@ impl ListsPost {
 pub struct ListsPostBuilder {
     links: Option<Vec<ListsPostLinksItem>>,
     contact_id: Option<String>,
+    date_added: Option<DateTime<FixedOffset>>,
     email_address: Option<String>,
     email_client: Option<String>,
     email_type: Option<String>,
@@ -129,6 +135,11 @@ impl ListsPostBuilder {
 
     pub fn contact_id(mut self, value: impl Into<String>) -> Self {
         self.contact_id = Some(value.into());
+        self
+    }
+
+    pub fn date_added(mut self, value: DateTime<FixedOffset>) -> Self {
+        self.date_added = Some(value);
         self
     }
 
@@ -247,6 +258,7 @@ impl ListsPostBuilder {
         Ok(ListsPost {
             links: self.links,
             contact_id: self.contact_id,
+            date_added: self.date_added,
             email_address: self.email_address,
             email_client: self.email_client,
             email_type: self.email_type,

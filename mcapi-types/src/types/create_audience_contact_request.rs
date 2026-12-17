@@ -23,7 +23,7 @@ pub struct CreateAudienceContactRequest {
     /// Defines how merge field validation is handled. When set to `ignore_required_checks`, the API does not raise an error if required merge fields are missing from the request. When set to `strict`, the API enforces validation and returns an error if any required merge field is not provided. If this setting is omitted, `strict` is applied by default.
     #[serde(skip)]
     pub merge_field_validation_mode: Option<CreateAudienceContactRequestMergeFieldValidationMode>,
-    /// Indicates the data processing mode. In `historical` mode, contact data changes do not trigger automations or webhooks. In `live mode`, such changes do trigger them.
+    /// Indicates the data processing mode. In `historical` mode, contact data changes do not trigger automations, webhooks or single opt-in or double opt-in workflows. In `live` mode, such changes do trigger them.
     #[serde(skip)]
     pub data_mode: Option<CreateAudienceContactRequestDataMode>,
 }
