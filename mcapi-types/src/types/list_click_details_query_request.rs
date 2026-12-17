@@ -19,10 +19,10 @@ pub struct ListClickDetailsQueryRequest {
     pub offset: Option<i64>,
     /// Returns click reports sorted by the specified field.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_field: Option<ListClickDetailsRequestSortField>,
+    pub sort_field: Option<ListClickDetailsReportsRequestSortField>,
     /// Determines the order direction for sorted results.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_dir: Option<ListClickDetailsRequestSortDir>,
+    pub sort_dir: Option<ListClickDetailsReportsRequestSortDir>,
     /// When true, exclude automated bot clicks so the returned click counts reflect human clicks only, matching the in-app Recipient Activity view. Filtering changes a link's counts, but never removes a link from the response. Defaults to false (all clicks).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub filter_bots: Option<bool>,
@@ -41,8 +41,8 @@ pub struct ListClickDetailsQueryRequestBuilder {
     exclude_fields: Option<Vec<Option<String>>>,
     count: Option<i64>,
     offset: Option<i64>,
-    sort_field: Option<ListClickDetailsRequestSortField>,
-    sort_dir: Option<ListClickDetailsRequestSortDir>,
+    sort_field: Option<ListClickDetailsReportsRequestSortField>,
+    sort_dir: Option<ListClickDetailsReportsRequestSortDir>,
     filter_bots: Option<bool>,
 }
 
@@ -67,12 +67,12 @@ impl ListClickDetailsQueryRequestBuilder {
         self
     }
 
-    pub fn sort_field(mut self, value: ListClickDetailsRequestSortField) -> Self {
+    pub fn sort_field(mut self, value: ListClickDetailsReportsRequestSortField) -> Self {
         self.sort_field = Some(value);
         self
     }
 
-    pub fn sort_dir(mut self, value: ListClickDetailsRequestSortDir) -> Self {
+    pub fn sort_dir(mut self, value: ListClickDetailsReportsRequestSortDir) -> Self {
         self.sort_dir = Some(value);
         self
     }

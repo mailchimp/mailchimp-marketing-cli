@@ -1,6 +1,6 @@
 [package]
 name = "mcapi_types"
-version = "0.0.0"
+version = "0.0.214"
 edition = "2021"
 
 [lib]

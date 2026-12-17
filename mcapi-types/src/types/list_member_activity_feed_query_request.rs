@@ -19,7 +19,7 @@ pub struct ListMemberActivityFeedQueryRequest {
     pub offset: Option<i64>,
     /// A comma-separated list of activity filters that correspond to a set of activity types, e.g "?activity_filters=open,bounce,click".
     #[serde(default)]
-    pub activity_filters: Vec<Option<ListMemberActivityFeedRequestActivityFiltersItem>>,
+    pub activity_filters: Vec<Option<ListMemberActivityFeedListsRequestActivityFiltersItem>>,
 }
 
 impl ListMemberActivityFeedQueryRequest {
@@ -35,7 +35,7 @@ pub struct ListMemberActivityFeedQueryRequestBuilder {
     exclude_fields: Option<Vec<Option<String>>>,
     count: Option<i64>,
     offset: Option<i64>,
-    activity_filters: Option<Vec<Option<ListMemberActivityFeedRequestActivityFiltersItem>>>,
+    activity_filters: Option<Vec<Option<ListMemberActivityFeedListsRequestActivityFiltersItem>>>,
 }
 
 impl ListMemberActivityFeedQueryRequestBuilder {
@@ -59,7 +59,7 @@ impl ListMemberActivityFeedQueryRequestBuilder {
         self
     }
 
-    pub fn activity_filters(mut self, value: Vec<Option<ListMemberActivityFeedRequestActivityFiltersItem>>) -> Self {
+    pub fn activity_filters(mut self, value: Vec<Option<ListMemberActivityFeedListsRequestActivityFiltersItem>>) -> Self {
         self.activity_filters = Some(value);
         self
     }

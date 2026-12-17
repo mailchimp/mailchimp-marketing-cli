@@ -7,12 +7,14 @@ Full command reference for `mcapi`.
 - [`mcapi account-exports`](#mcapi-account-exports)
 - [`mcapi activity-feed`](#mcapi-activity-feed)
 - [`mcapi audiences`](#mcapi-audiences)
+- [`mcapi auth`](#mcapi-auth)
 - [`mcapi authorized-apps`](#mcapi-authorized-apps)
 - [`mcapi automations`](#mcapi-automations)
 - [`mcapi batch-webhooks`](#mcapi-batch-webhooks)
 - [`mcapi batches`](#mcapi-batches)
 - [`mcapi campaign-folders`](#mcapi-campaign-folders)
 - [`mcapi campaigns`](#mcapi-campaigns)
+- [`mcapi completion`](#mcapi-completion)
 - [`mcapi connected-sites`](#mcapi-connected-sites)
 - [`mcapi conversations`](#mcapi-conversations)
 - [`mcapi customer-journeys`](#mcapi-customer-journeys)
@@ -21,12 +23,14 @@ Full command reference for `mcapi`.
 - [`mcapi file-manager`](#mcapi-file-manager)
 - [`mcapi landing-pages`](#mcapi-landing-pages)
 - [`mcapi lists`](#mcapi-lists)
+- [`mcapi man`](#mcapi-man)
 - [`mcapi ping`](#mcapi-ping)
 - [`mcapi reporting`](#mcapi-reporting)
 - [`mcapi reports`](#mcapi-reports)
 - [`mcapi root`](#mcapi-root)
 - [`mcapi search-campaigns`](#mcapi-search-campaigns)
 - [`mcapi search-members`](#mcapi-search-members)
+- [`mcapi segments`](#mcapi-segments)
 - [`mcapi sms-campaigns`](#mcapi-sms-campaigns)
 - [`mcapi surveys`](#mcapi-surveys)
 - [`mcapi template-folders`](#mcapi-template-folders)
@@ -45,11 +49,13 @@ Create a new account export in your Mailchimp account.
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--include-stages` | `audiences | campaigns | events | gallery_files | reports | templates[]` | Yes | The stages of an account export to include. |
+| `--since-timestamp` | `string (date-time)` | No | An ISO 8601 date that will limit the export to only records created after a given time. For instance, the reports stage will contain any campaign sent after the given timestamp. Audiences, however, are excluded from this limit. |
 
 #### `mcapi account-exports get`
 
-Get information about a specific account export.
+Get account export info
 
 `GET /3.0/account-exports/{export_id}`
 
@@ -61,7 +67,7 @@ Get information about a specific account export.
 
 #### `mcapi account-exports list`
 
-Get a list of account exports for a given account.
+List account exports
 
 `GET /3.0/account-exports`
 
@@ -78,7 +84,7 @@ Get a list of account exports for a given account.
 
 #### `mcapi activity-feed list`
 
-Get information about the activity feed endpoint's resources.
+List activity feed resources
 
 `GET /3.0/activity-feed`
 
@@ -99,7 +105,7 @@ Return the Chimp Chatter for this account ordered by most recent.
 
 #### `mcapi audiences create-audience-contact`
 
-Create a new omni-channel contact for an audience.
+Add Contact
 
 `POST /3.0/audiences/{audience_id}/contacts`
 
@@ -107,12 +113,37 @@ Create a new omni-channel contact for an audience.
 |------|------|----------|-------------|
 | `--audience-id` | `string` | Yes | The unique ID for the audience. |
 | `--merge-field-validation-mode` | `ignore_required_checks | strict` | No | Defines how merge field validation is handled. When set to `ignore_required_checks`, the API does not raise an error if required merge fields are missing from the request. When set to `strict`, the API enforces validation and returns an error if any required merge field is not provided. If this setting is omitted, `strict` is applied by default. |
-| `--data-mode` | `historical | live` | No | Indicates the data processing mode. In `historical` mode, contact data changes do not trigger automations or webhooks. In `live mode`, such changes do trigger them. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--data-mode` | `historical | live` | No | Indicates the data processing mode. In `historical` mode, contact data changes do not trigger automations, webhooks or single opt-in or double opt-in workflows. In `live` mode, such changes do trigger them. |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--email-channel` | `object` | No |  |
+| `--email-channel.email` | `string` | No | Email address |
+| `--email-channel.marketing-consent` | `object` | No | A contact's current consent status for email marketing communications. See the [Audiences (BETA) documentation](https://mailchimp.com/developer/marketing/docs/audiences-introduction) to learn about supported values. |
+| `--email-channel.marketing-consent.status` | `confirmed | consented | denied | unknown` | No | Status of a contacts Marketing Consent |
+| `--language` | `string` | No | The contact's detected language. |
+| `--merge-fields` | `object` | No | A dictionary of merge fields where the keys are the merge tags. See the [Merge Fields documentation](https://mailchimp.com/developer/marketing/docs/merge-fields/#structure) for more about the structure. |
+| `--sms-channel` | `object` | No |  |
+| `--sms-channel.marketing-consent` | `object` | No | A contact's current consent status for SMS marketing communications. See the [Audiences (BETA) documentation](https://mailchimp.com/developer/marketing/docs/audiences-introduction) to learn about supported values. |
+| `--sms-channel.marketing-consent.captured-at` | `string (date-time)` | No | The timestamp when SMS marketing consent was captured (ISO 8601). Only accepted and returned when status is `confirmed`. The timestamp of the consent state change being recorded. Defaults to the current time if not provided. If the contact already has a consent timestamp on record that is equal to or newer than the supplied value, the supplied value is ignored (staleness guard); to update the consent timestamp supply a value strictly newer than the stored one. |
+| `--sms-channel.marketing-consent.source` | `object` | No | The source from which the parent's entity was created. |
+| `--sms-channel.marketing-consent.status` | `consented | confirmed | unknown` | No | The contact's SMS marketing consent status. Use `confirmed` for double opt-in audiences, `consented` for single opt-in audiences. |
+| `--sms-channel.sms-phone` | `string` | No | SMS Phone Number |
+| `--tags` | `string[]` | No | An array of tags to add to the contact. Accepts tag name strings or objects with name and status. This operation is append-only; existing tags will be preserved, and only new tags from this array will be added. |
+| `--update-existing` | `boolean` | No | If a contact already exists, update them instead of returning a conflict error. When `true` and a matching contact is found (by email or phone), the existing contact is updated with the provided channel data. Defaults to `false`. |
+
+#### `mcapi audiences delete-audience-contact`
+
+Deletes a contact from the specified audience. This action is permanent and cannot be undone. Before calling this endpoint, you are responsible for exporting any contact or audience data you may need to retain. A successful request returns 204 No Content with an empty body. This endpoint removes the contact from the audience but is not designed to address data subject erasure requests, and the contact can be added or imported again later. If you need to permanently delete a contact's personal data and prevent the contact from being re-imported, use Delete list member (POST /3.0/lists/{list_id}/members/{subscriber_hash}/actions/delete-permanent).
+
+`DELETE /3.0/audiences/{audience_id}/contacts/{contact_id}`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--audience-id` | `string` | Yes | The unique ID for the audience. |
+| `--contact-id` | `string` | Yes | A unique identifier for the contact, which can be a Mailchimp contact ID or a channel hash. A channel hash must follow the format email:[md5_hash] (where the hash is the MD5 of the lowercased email address) or sms:[sha256_hash] (where the hash is the SHA256 of the E.164-formatted phone number). |
 
 #### `mcapi audiences get-audience-contact`
 
-Retrieve a specific omni-channel contact in an audience.
+Get a contact record
 
 `GET /3.0/audiences/{audience_id}/contacts/{contact_id}`
 
@@ -125,7 +156,7 @@ Retrieve a specific omni-channel contact in an audience.
 
 #### `mcapi audiences get-audience-contact-list`
 
-Get a list of omni-channel contacts for a given audience.
+A collection of Audience Contacts
 
 `GET /3.0/audiences/{audience_id}/contacts`
 
@@ -145,7 +176,7 @@ Get a list of omni-channel contacts for a given audience.
 
 #### `mcapi audiences patch-audience-contact`
 
-Update an existing omni-channel contact.
+Update Contact
 
 `PATCH /3.0/audiences/{audience_id}/contacts/{contact_id}`
 
@@ -154,12 +185,27 @@ Update an existing omni-channel contact.
 | `--audience-id` | `string` | Yes | The unique ID for the audience. |
 | `--contact-id` | `string` | Yes | The unique id for the contact. |
 | `--merge-field-validation-mode` | `ignore_required_checks | strict` | No | Defines how merge field validation is handled. When set to `ignore_required_checks`, the API does not raise an error if required merge fields are missing from the request. When set to `strict`, the API enforces validation and returns an error if any required merge field is not provided. If this setting is omitted, `strict` is applied by default. |
-| `--data-mode` | `historical | live` | No | Indicates the data processing mode. In `historical` mode, contact data changes do not trigger automations or webhooks. In `live mode`, such changes do trigger them. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--data-mode` | `historical | live` | No | Indicates the data processing mode. In `historical` mode, contact data changes do not trigger automations, webhooks or single opt-in or double opt-in workflows. In `live` mode, such changes do trigger them. |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--email-channel` | `object` | No |  |
+| `--email-channel.email` | `string` | No | Email address |
+| `--email-channel.marketing-consent` | `object` | No | A contact's current consent status for email marketing communications. See the [Audiences (BETA) documentation](https://mailchimp.com/developer/marketing/docs/audiences-introduction) to learn about supported values. |
+| `--email-channel.marketing-consent.captured-at` | `string (date-time)` | No | The ISO 8601 timestamp when the email marketing consent state was recorded; accepted and returned only when status is `confirmed` or `consented`; defaults to the current time if omitted; ignored if older than an existing stored timestamp (staleness guard). |
+| `--email-channel.marketing-consent.source` | `object` | No | The source from which the parent's entity was created. |
+| `--email-channel.marketing-consent.status` | `consented | denied | confirmed | unknown` | No |  |
+| `--language` | `string` | No | The contact's detected language. |
+| `--merge-fields` | `object` | No | A dictionary of merge fields where the keys are the merge tags. See the [Merge Fields documentation](https://mailchimp.com/developer/marketing/docs/merge-fields/#structure) for more about the structure. |
+| `--sms-channel` | `object` | No |  |
+| `--sms-channel.marketing-consent` | `object` | No | A contact's current consent status for SMS marketing communications. See the [Audiences (BETA) documentation](https://mailchimp.com/developer/marketing/docs/audiences-introduction) to learn about supported values. |
+| `--sms-channel.marketing-consent.captured-at` | `string (date-time)` | No | The timestamp when SMS marketing consent was captured (ISO 8601). Only accepted and returned when status is `confirmed`. The timestamp of the consent state change being recorded. Defaults to the current time if not provided. If the contact already has a consent timestamp on record that is equal to or newer than the supplied value, the supplied value is ignored (staleness guard); to update the consent timestamp supply a value strictly newer than the stored one. |
+| `--sms-channel.marketing-consent.source` | `object` | No | The source from which the parent's entity was created. |
+| `--sms-channel.marketing-consent.status` | `consented | confirmed | denied | unknown` | No | The contact's SMS marketing consent status. Use `confirmed` for double opt-in audiences, `consented` for single opt-in audiences. `denied` is accepted on PATCH/PUT only (not POST) and drives an API-initiated unsubscribe; it cannot be used when creating a new contact. |
+| `--sms-channel.sms-phone` | `string` | No | SMS Phone Number |
+| `--tags` | `string[]` | No | An array of tags to add to the contact. Accepts tag name strings or objects with name and status. This operation is append-only; existing tags will be preserved, and only new tags from this array will be added. |
 
 #### `mcapi audiences post-audiences-contacts-actions-archive`
 
-Archives a Contact.
+Archive Contact
 
 `POST /3.0/audiences/{audience_id}/contacts/{contact_id}/actions/archive`
 
@@ -170,7 +216,7 @@ Archives a Contact.
 
 #### `mcapi audiences post-audiences-contacts-actions-forget`
 
-Forgets a Contact.
+Forget Contact
 
 `POST /3.0/audiences/{audience_id}/contacts/{contact_id}/actions/forget`
 
@@ -179,13 +225,47 @@ Forgets a Contact.
 | `--audience-id` | `string` | Yes | The unique ID for the audience. |
 | `--contact-id` | `string` | Yes | The unique id for the contact. |
 
+<!-- fern:cli:start -->
+---
+
+### `mcapi auth`
+
+#### `mcapi auth login`
+
+Authenticate this CLI (runs the declared OAuth flow, or pastes a token)
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--from-env` | `bool` | No | Capture the credential from this CLI's own environment variables into the active profile's keyring slot, instead of reading it from stdin |
+| `--with-token` | `bool` | No | Bypass any declared OAuth flow; read a token from stdin into the keyring |
+| `--scheme` | `scheme` | No | Auth scheme name (required when multiple are declared) |
+| `--no-browser` | `bool` | No | Don't auto-open a browser (PKCE / device-code flows) |
+
+#### `mcapi auth logout`
+
+Remove stored credentials from the keyring
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--scheme` | `scheme` | No | Auth scheme name (required when multiple are declared) |
+
+#### `mcapi auth status`
+
+Show every credential source for each declared scheme
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--json` | `bool` | No | Emit machine-readable JSON (for agents) |
+
+<!-- fern:cli:end -->
+
 ---
 
 ### `mcapi authorized-apps`
 
 #### `mcapi authorized-apps get`
 
-Get information about a specific authorized application.
+Get authorized app info
 
 `GET /3.0/authorized-apps/{app_id}`
 
@@ -220,7 +300,15 @@ Create a new classic automation in your Mailchimp account.
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--recipients` | `object` | Yes | List settings for the Automation. |
+| `--recipients.list-id` | `string` | No | The id of the List. |
+| `--recipients.store-id` | `string` | No | The id of the store. |
+| `--settings` | `object` | No | The settings for the Automation workflow. |
+| `--settings.from-name` | `string` | No | The 'from' name for the Automation (not an email address). |
+| `--settings.reply-to` | `string` | No | The reply-to email address for the Automation. |
+| `--trigger-settings` | `object` | No | Trigger settings for the Automation. |
+| `--trigger-settings.workflow-type` | `abandonedBrowse | abandonedCart | emailFollowup | singleWelcome` | Yes | The type of Automation workflow. |
 
 #### `mcapi automations create-action-archive`
 
@@ -234,7 +322,7 @@ Archiving will permanently end your automation and keep the report data. You’l
 
 #### `mcapi automations create-action-pause-all-email`
 
-Pause all emails in a specific classic automation workflow.
+Pause automation emails
 
 `POST /3.0/automations/{workflow_id}/actions/pause-all-emails`
 
@@ -244,7 +332,7 @@ Pause all emails in a specific classic automation workflow.
 
 #### `mcapi automations create-action-start-all-email`
 
-Start all emails in a classic automation workflow.
+Start automation emails
 
 `POST /3.0/automations/{workflow_id}/actions/start-all-emails`
 
@@ -254,7 +342,7 @@ Start all emails in a classic automation workflow.
 
 #### `mcapi automations create-email-action-pause`
 
-Pause an automated email.
+Pause automated email
 
 `POST /3.0/automations/{workflow_id}/emails/{workflow_email_id}/actions/pause`
 
@@ -265,7 +353,7 @@ Pause an automated email.
 
 #### `mcapi automations create-email-action-start`
 
-Start an automated email.
+Start automated email
 
 `POST /3.0/automations/{workflow_id}/emails/{workflow_email_id}/actions/start`
 
@@ -284,7 +372,8 @@ Manually add a subscriber to a workflow, bypassing the default trigger settings.
 |------|------|----------|-------------|
 | `--workflow-id` | `string` | Yes | The unique id for the Automation workflow. |
 | `--workflow-email-id` | `string` | Yes | The unique id for the Automation workflow email. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--email-address` | `string` | Yes | The list member's email address. |
 
 #### `mcapi automations create-removed-subscriber`
 
@@ -295,7 +384,8 @@ Remove a subscriber from a specific classic automation workflow. You can remove 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--workflow-id` | `string` | Yes | The unique id for the Automation workflow. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--email-address` | `string` | Yes | The list member's email address. |
 
 #### `mcapi automations delete-email`
 
@@ -356,7 +446,7 @@ Get information about a specific subscriber who was removed from a classic autom
 
 #### `mcapi automations list`
 
-Get a summary of an account's classic automations.
+List automations
 
 `GET /3.0/automations`
 
@@ -374,7 +464,7 @@ Get a summary of an account's classic automations.
 
 #### `mcapi automations list-email-queue`
 
-Get information about a classic automation email queue.
+List automated email subscribers
 
 `GET /3.0/automations/{workflow_id}/emails/{workflow_email_id}/queue`
 
@@ -413,7 +503,18 @@ Update settings for a classic automation workflow email.  Only works with workfl
 |------|------|----------|-------------|
 | `--workflow-id` | `string` | Yes | The unique id for the Automation workflow. |
 | `--workflow-email-id` | `string` | Yes | The unique id for the Automation workflow email. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--delay` | `object` | No | The delay settings for an automation email. |
+| `--delay.action` | `signup | ecomm_abandoned_browse | ecomm_abandoned_cart` | No | The action that triggers the delay of an automation emails. |
+| `--delay.amount` | `integer` | No | The delay amount for an automation email. |
+| `--delay.direction` | `after` | No | Whether the delay settings describe before or after the delay action of an automation email. |
+| `--delay.type` | `now | day | hour | week` | No | The type of delay for an automation email. |
+| `--settings` | `object` | No | Settings for the campaign including the email subject, from name, and from email address. |
+| `--settings.from-name` | `string` | No | The 'from' name for the Automation (not an email address). |
+| `--settings.preview-text` | `string` | No | The preview text for the campaign. |
+| `--settings.reply-to` | `string` | No | The reply-to email address for the Automation. |
+| `--settings.subject-line` | `string` | No | The subject line for the campaign. |
+| `--settings.title` | `string` | No | The title of the Automation. |
 
 ---
 
@@ -427,7 +528,9 @@ Configure a webhook that will fire whenever any batch request completes processi
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--enabled` | `boolean` | No | Whether the webhook receives requests or not. |
+| `--url` | `string` | Yes | A valid URL for the Webhook. |
 
 #### `mcapi batch-webhooks delete`
 
@@ -441,7 +544,7 @@ Remove a batch webhook. Webhooks will no longer be sent to the given URL.
 
 #### `mcapi batch-webhooks get`
 
-Get information about a specific batch webhook.
+Get batch webhook info
 
 `GET /3.0/batch-webhooks/{batch_webhook_id}`
 
@@ -453,7 +556,7 @@ Get information about a specific batch webhook.
 
 #### `mcapi batch-webhooks list`
 
-Get all webhooks that have been configured for batches.
+List batch webhooks
 
 `GET /3.0/batch-webhooks`
 
@@ -473,7 +576,9 @@ Update a webhook that will fire whenever any batch request completes processing.
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--batch-webhook-id` | `string` | Yes | The unique id for the batch webhook. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--enabled` | `boolean` | No | Whether the webhook receives requests or not. |
+| `--url` | `string` | No | A valid URL for the Webhook. |
 
 ---
 
@@ -481,13 +586,14 @@ Update a webhook that will fire whenever any batch request completes processing.
 
 #### `mcapi batches create`
 
-Begin processing a batch operations request.
+Start batch operation
 
 `POST /3.0/batches`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--operations` | `object[]` | Yes | An array of objects that describes operations to perform. |
 
 #### `mcapi batches delete`
 
@@ -501,7 +607,7 @@ Stops a batch request from running. Since only one batch request is run at a tim
 
 #### `mcapi batches get`
 
-Get the status of a batch request.
+Get batch operation status
 
 `GET /3.0/batches/{batch_id}`
 
@@ -513,7 +619,7 @@ Get the status of a batch request.
 
 #### `mcapi batches list`
 
-Get a summary of batch requests that have been made.
+List batch requests
 
 `GET /3.0/batches`
 
@@ -530,13 +636,14 @@ Get a summary of batch requests that have been made.
 
 #### `mcapi campaign-folders create`
 
-Create a new campaign folder.
+Add campaign folder
 
 `POST /3.0/campaign-folders`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--name` | `string` | Yes | Name to associate with the folder. |
 
 #### `mcapi campaign-folders delete`
 
@@ -562,7 +669,7 @@ Get information about a specific folder used to organize campaigns.
 
 #### `mcapi campaign-folders list`
 
-Get all folders used to organize campaigns.
+List campaign folders
 
 `GET /3.0/campaign-folders`
 
@@ -575,14 +682,15 @@ Get all folders used to organize campaigns.
 
 #### `mcapi campaign-folders update`
 
-Update a specific folder used to organize campaigns.
+Update campaign folder
 
 `PATCH /3.0/campaign-folders/{folder_id}`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--folder-id` | `string` | Yes | The unique id for the campaign folder. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--name` | `string` | Yes | Name to associate with the folder. |
 
 ---
 
@@ -590,13 +698,74 @@ Update a specific folder used to organize campaigns.
 
 #### `mcapi campaigns create`
 
-Create a new Mailchimp campaign.
+Add campaign
 
 `POST /3.0/campaigns`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--content-type` | `template | multichannel` | No | How the campaign's content is put together. The old drag and drop editor uses 'template' while the new editor uses 'multichannel'. Defaults to template. |
+| `--recipients` | `object` | No | List settings for the campaign. |
+| `--recipients.list-id` | `string` | No | The unique list id. |
+| `--recipients.segment-opts` | `object` | No | An object representing all segmentation options. This object should contain a `saved_segment_id` to use an existing segment, or you can create a new segment by including both `match` and `conditions` options. |
+| `--recipients.segment-opts.conditions` | `string[]` | No | Segment match conditions. There are multiple possible types, see the [condition types documentation](https://mailchimp.com/developer/marketing/docs/alternative-schemas/#segment-condition-schemas). |
+| `--recipients.segment-opts.match` | `any | all` | No | Segment match type. |
+| `--recipients.segment-opts.saved-segment-id` | `integer` | No | The id for an existing saved segment. |
+| `--recipients.segments` | `object` | No | The target and excluded segments for the new campaign. If `segment_opts` is sent too, as when another campaign's GET recipients are copied, it must describe the target these segments give the campaign, or the request returns an error. Up to 10 segments in each list. |
+| `--recipients.segments.excluded` | `string[]` | No | Segments whose contacts are excluded. At most 10. |
+| `--recipients.segments.targets` | `string[]` | No | Segments to send to. At most 10. |
+| `--rss-opts` | `object` | No | [RSS](https://mailchimp.com/help/share-your-blog-posts-with-mailchimp/) options, specific to an RSS campaign. |
+| `--rss-opts.constrain-rss-img` | `boolean` | No | Whether to add CSS to images in the RSS feed to constrain their width in campaigns. |
+| `--rss-opts.feed-url` | `string (uri)` | No | The URL for the RSS feed. |
+| `--rss-opts.frequency` | `daily | weekly | monthly` | No | The frequency of the RSS Campaign. |
+| `--rss-opts.schedule` | `object` | No | The schedule for sending the RSS Campaign. |
+| `--rss-opts.schedule.daily-send` | `object` | No | The days of the week to send a daily RSS Campaign. |
+| `--rss-opts.schedule.hour` | `integer` | No | The hour to send the campaign in local time. Acceptable hours are 0-23. For example, '4' would be 4am in [your account's default time zone](https://mailchimp.com/help/set-account-details/). |
+| `--rss-opts.schedule.monthly-send-date` | `number` | No | The day of the month to send a monthly RSS Campaign. Acceptable days are 0-31, where '0' is always the last day of a month. Months with fewer than the selected number of days will not have an RSS campaign sent out that day. For example, RSS Campaigns set to send on the 30th will not go out in February. |
+| `--rss-opts.schedule.weekly-send-day` | `sunday | monday | tuesday | wednesday | thursday | friday | saturday` | No | The day of the week to send a weekly RSS Campaign. |
+| `--settings` | `object` | No | The settings for your campaign, including subject, from name, reply-to address, and more. |
+| `--settings.authenticate` | `boolean` | No | Whether Mailchimp [authenticated](https://mailchimp.com/help/about-email-authentication/) the campaign. Defaults to `true`. |
+| `--settings.auto-fb-post` | `string[]` | No | An array of [Facebook](https://mailchimp.com/help/connect-or-disconnect-the-facebook-integration/) page ids to auto-post to. |
+| `--settings.auto-footer` | `boolean` | No | Automatically append Mailchimp's [default footer](https://mailchimp.com/help/about-campaign-footers/) to the campaign. |
+| `--settings.auto-tweet` | `boolean` | No | Automatically tweet a link to the [campaign archive](https://mailchimp.com/help/about-email-campaign-archives-and-pages/) page when the campaign is sent. |
+| `--settings.fb-comments` | `boolean` | No | Allows Facebook comments on the campaign (also force-enables the Campaign Archive toolbar). Defaults to `true`. |
+| `--settings.folder-id` | `string` | No | If the campaign is listed in a folder, the id for that folder. |
+| `--settings.from-name` | `string` | No | The 'from' name on the campaign (not an email address). |
+| `--settings.inline-css` | `boolean` | No | Automatically inline the CSS included with the campaign content. |
+| `--settings.preview-text` | `string` | No | The preview text for the campaign. |
+| `--settings.reply-to` | `string` | No | The reply-to email address for the campaign. Note: while this field is not required for campaign creation, it is required for sending. |
+| `--settings.subject-line` | `string` | No | The subject line for the campaign. |
+| `--settings.template-id` | `integer` | No | The id of the template to use. |
+| `--settings.title` | `string` | No | The title of the campaign. |
+| `--settings.to-name` | `string` | No | The campaign's custom 'To' name. Typically the first name [audience field](https://mailchimp.com/help/getting-started-with-merge-tags/). |
+| `--settings.use-conversation` | `boolean` | No | Use Mailchimp Conversation feature to manage out-of-office replies. |
+| `--social-card` | `object` | No | The preview for the campaign, rendered by social networks like Facebook and Twitter. [Learn more](https://mailchimp.com/help/enable-and-customize-social-cards/). |
+| `--social-card.description` | `string` | No | A short summary of the campaign to display. |
+| `--social-card.image-url` | `string` | No | The url for the header image for the card. |
+| `--social-card.title` | `string` | No | The title for the card. Typically the subject line of the campaign. |
+| `--tracking` | `object` | No | The tracking options for a campaign. |
+| `--tracking.capsule` | `object` | No | Deprecated |
+| `--tracking.capsule.notes` | `boolean` | No | Update contact notes for a campaign based on subscriber email addresses. |
+| `--tracking.clicktale` | `string` | No | The custom slug for [ClickTale](https://mailchimp.com/help/additional-tracking-options-for-campaigns/) tracking (max of 50 bytes). |
+| `--tracking.ecomm360` | `boolean` | No | Whether to enable e-commerce tracking. |
+| `--tracking.goal-tracking` | `boolean` | No | Deprecated |
+| `--tracking.google-analytics` | `string` | No | The custom slug for [Google Analytics](https://mailchimp.com/help/integrate-google-analytics-with-mailchimp/) tracking (max of 50 bytes). |
+| `--tracking.html-clicks` | `boolean` | No | Whether to [track clicks](https://mailchimp.com/help/enable-and-view-click-tracking/) in the HTML version of the campaign. Defaults to `true`. Cannot be set to false for variate campaigns. |
+| `--tracking.opens` | `boolean` | No | Whether to [track opens](https://mailchimp.com/help/about-open-tracking/). Defaults to `true`. Cannot be set to false for variate campaigns. |
+| `--tracking.salesforce` | `object` | No | Deprecated |
+| `--tracking.salesforce.campaign` | `boolean` | No | Create a campaign in a connected Salesforce account. |
+| `--tracking.salesforce.notes` | `boolean` | No | Update contact notes for a campaign based on subscriber email addresses. |
+| `--tracking.text-clicks` | `boolean` | No | Whether to [track clicks](https://mailchimp.com/help/enable-and-view-click-tracking/) in the plain-text version of the campaign. Defaults to `true`. Cannot be set to false for variate campaigns. |
+| `--type` | `regular | plaintext | absplit | rss | variate` | Yes | There are four types of [campaigns](https://mailchimp.com/help/getting-started-with-campaigns/) you can create in Mailchimp. A/B Split campaigns have been deprecated and variate campaigns should be used instead. |
+| `--variate-settings` | `object` | No | The settings specific to A/B test campaigns. |
+| `--variate-settings.from-names` | `string[]` | No | The possible from names. The number of from_names provided must match the number of reply_to_addresses. If no from_names are provided, settings.from_name will be used. |
+| `--variate-settings.reply-to-addresses` | `string[]` | No | The possible reply-to addresses. The number of reply_to_addresses provided must match the number of from_names. If no reply_to_addresses are provided, settings.reply_to will be used. |
+| `--variate-settings.send-times` | `string[]` | No | The possible send times to test. The times provided should be in the format YYYY-MM-DD HH:MM:SS or ISO 8601 date-time format. If send_times are provided to test, the test_size will be set to 100% and winner_criteria will be ignored. |
+| `--variate-settings.subject-lines` | `string[]` | No | The possible subject lines to test. If no subject lines are provided, settings.subject_line will be used. |
+| `--variate-settings.test-size` | `integer` | No | The percentage of recipients to send the test combinations to, must be a value between 10 and 100. |
+| `--variate-settings.wait-time` | `integer` | No | The number of minutes to wait before choosing the winning campaign. The value of wait_time must be greater than 0 and in whole hours, specified in minutes. |
+| `--variate-settings.winner-criteria` | `opens | clicks | manual | total_revenue` | No | The combination that performs the best. This may be determined automatically by click rate, open rate, or total revenue -- or you may choose manually based on the reporting data you find the most valuable. For Multivariate Campaigns testing send_time, winner_criteria is ignored. For Multivariate Campaigns with 'manual' as the winner_criteria, the winner must be chosen in the Mailchimp web application. |
 
 #### `mcapi campaigns create-action-cancel-send`
 
@@ -617,11 +786,12 @@ Remove the guesswork for resending a campaign to certain segments. You can use t
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--campaign-id` | `string` | Yes | The unique id for the campaign. |
-| `--json` | `JSON` | No | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--shortcut-type` | `to_non_openers | to_new_subscribers | to_non_clickers | to_non_purchasers` | No | Which campaign resend shortcut to use. Default is `to_non_openers`. |
 
 #### `mcapi campaigns create-action-pause`
 
-Pause an RSS-Driven campaign.
+Pause rss campaign
 
 `POST /3.0/campaigns/{campaign_id}/actions/pause`
 
@@ -631,7 +801,7 @@ Pause an RSS-Driven campaign.
 
 #### `mcapi campaigns create-action-replicate`
 
-Replicate a campaign in saved or send status.
+Replicate campaign
 
 `POST /3.0/campaigns/{campaign_id}/actions/replicate`
 
@@ -641,7 +811,7 @@ Replicate a campaign in saved or send status.
 
 #### `mcapi campaigns create-action-resume`
 
-Resume an RSS-Driven campaign.
+Resume rss campaign
 
 `POST /3.0/campaigns/{campaign_id}/actions/resume`
 
@@ -658,7 +828,12 @@ Schedule a campaign for delivery. If you're using Multivariate Campaigns to test
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--campaign-id` | `string` | Yes | The unique id for the campaign. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--batch-delivery` | `object` | No | Choose whether the campaign should use [Batch Delivery](https://mailchimp.com/help/schedule-batch-delivery/). Cannot be set to `true` for campaigns using [Timewarp](https://mailchimp.com/help/use-timewarp/). |
+| `--batch-delivery.batch-count` | `integer` | No | The number of batches for the campaign send. |
+| `--batch-delivery.batch-delay` | `integer` | No | The delay, in minutes, between batches. |
+| `--schedule-time` | `string (date-time)` | Yes | The UTC date and time to schedule the campaign for delivery in ISO 8601 format. Campaigns may only be scheduled to send on the quarter-hour (:00, :15, :30, :45). |
+| `--timewarp` | `boolean` | No | Choose whether the campaign should use [Timewarp](https://mailchimp.com/help/use-timewarp/) when sending. Campaigns scheduled with Timewarp are localized based on the recipients' time zones. For example, a Timewarp campaign with a `schedule_time` of 13:00 will be sent to each recipient at 1:00pm in their local time. Cannot be set to `true` for campaigns using [Batch Delivery](https://mailchimp.com/help/schedule-batch-delivery/). |
 
 #### `mcapi campaigns create-action-send`
 
@@ -672,14 +847,16 @@ Send a Mailchimp campaign. For RSS Campaigns, the campaign will send according t
 
 #### `mcapi campaigns create-action-test`
 
-Send a test email.
+Send test email
 
 `POST /3.0/campaigns/{campaign_id}/actions/test`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--campaign-id` | `string` | Yes | The unique id for the campaign. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--send-type` | `html | plaintext` | Yes | Choose the type of test email to send. |
+| `--test-emails` | `string[]` | Yes | An array of email addresses to send the test email to. |
 
 #### `mcapi campaigns create-action-unschedule`
 
@@ -693,18 +870,21 @@ Unschedule a scheduled campaign that hasn't started sending.
 
 #### `mcapi campaigns create-feedback`
 
-Add feedback on a specific campaign.
+Add campaign feedback
 
 `POST /3.0/campaigns/{campaign_id}/feedback`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--campaign-id` | `string` | Yes | The unique id for the campaign. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--block-id` | `integer` | No | The block id for the editable block that the feedback addresses. |
+| `--is-complete` | `boolean` | No | The status of feedback. |
+| `--message` | `string` | Yes | The content of the feedback. |
 
 #### `mcapi campaigns delete`
 
-Remove a campaign from your Mailchimp account.
+Delete campaign
 
 `DELETE /3.0/campaigns/{campaign_id}`
 
@@ -714,7 +894,7 @@ Remove a campaign from your Mailchimp account.
 
 #### `mcapi campaigns delete-feedback`
 
-Remove a specific feedback message for a campaign.
+Delete campaign feedback message
 
 `DELETE /3.0/campaigns/{campaign_id}/feedback/{feedback_id}`
 
@@ -725,7 +905,7 @@ Remove a specific feedback message for a campaign.
 
 #### `mcapi campaigns get`
 
-Get information about a specific campaign.
+Get campaign info
 
 `GET /3.0/campaigns/{campaign_id}`
 
@@ -739,7 +919,7 @@ Get information about a specific campaign.
 
 #### `mcapi campaigns get-content`
 
-Get the the HTML and plain-text content for a campaign.
+Get campaign content
 
 `GET /3.0/campaigns/{campaign_id}/content`
 
@@ -751,7 +931,7 @@ Get the the HTML and plain-text content for a campaign.
 
 #### `mcapi campaigns get-feedback`
 
-Get a specific feedback message from a campaign.
+Get campaign feedback message
 
 `GET /3.0/campaigns/{campaign_id}/feedback/{feedback_id}`
 
@@ -764,7 +944,7 @@ Get a specific feedback message from a campaign.
 
 #### `mcapi campaigns list`
 
-Get all campaigns in an account.
+List campaigns
 
 `GET /3.0/campaigns`
 
@@ -814,18 +994,78 @@ Review the send checklist for a campaign, and resolve any issues before sending.
 
 #### `mcapi campaigns update`
 
-Update some or all of the settings for a specific campaign.
+Update campaign settings
 
 `PATCH /3.0/campaigns/{campaign_id}`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--campaign-id` | `string` | Yes | The unique id for the campaign. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--recipients` | `object` | No | List settings for the campaign. |
+| `--recipients.list-id` | `string` | No | The unique list id. |
+| `--recipients.segment-opts` | `object` | No | An object representing all segmentation options. This object should contain a `saved_segment_id` to use an existing segment, or you can create a new segment by including both `match` and `conditions` options. |
+| `--recipients.segment-opts.conditions` | `string[]` | No | Segment match conditions. There are multiple possible types, see the [condition types documentation](https://mailchimp.com/developer/marketing/docs/alternative-schemas/#segment-condition-schemas). |
+| `--recipients.segment-opts.match` | `any | all` | No | Segment match type. |
+| `--recipients.segment-opts.prebuilt-segment-id` | `string` | No | The prebuilt segment id, if a prebuilt segment has been designated for this campaign. |
+| `--recipients.segment-opts.saved-segment-id` | `string` | No | The id for an existing saved segment. |
+| `--recipients.segments` | `object` | No | The target and excluded segments for the campaign. A list you leave out keeps its current segments, unless `list_id` changes in the same request, which clears both. A GET response can be sent back with either `segments` or `segment_opts` edited: the one sent back unchanged is not written. Changing both in one request returns an error. A `segment_opts` change describes one target, so it replaces every current target and keeps the exclusions, except an exclusion of the new target, which is removed. Up to 10 segments in each list. |
+| `--recipients.segments.excluded` | `string[]` | No | Segments whose contacts are excluded. At most 10. |
+| `--recipients.segments.targets` | `string[]` | No | Segments to send to. At most 10. |
+| `--rss-opts` | `object` | No | [RSS](https://mailchimp.com/help/share-your-blog-posts-with-mailchimp/) options for a campaign. |
+| `--rss-opts.constrain-rss-img` | `boolean` | No | Whether to add CSS to images in the RSS feed to constrain their width in campaigns. |
+| `--rss-opts.feed-url` | `string (uri)` | No | The URL for the RSS feed. |
+| `--rss-opts.frequency` | `daily | weekly | monthly` | No | The frequency of the RSS Campaign. |
+| `--rss-opts.schedule` | `object` | No | The schedule for sending the RSS Campaign. |
+| `--rss-opts.schedule.daily-send` | `object` | No | The days of the week to send a daily RSS Campaign. |
+| `--rss-opts.schedule.hour` | `integer` | No | The hour to send the campaign in local time. Acceptable hours are 0-23. For example, '4' would be 4am in [your account's default time zone](https://mailchimp.com/help/set-account-details/). |
+| `--rss-opts.schedule.monthly-send-date` | `number` | No | The day of the month to send a monthly RSS Campaign. Acceptable days are 0-31, where '0' is always the last day of a month. Months with fewer than the selected number of days will not have an RSS campaign sent out that day. For example, RSS Campaigns set to send on the 30th will not go out in February. |
+| `--rss-opts.schedule.weekly-send-day` | `sunday | monday | tuesday | wednesday | thursday | friday | saturday` | No | The day of the week to send a weekly RSS Campaign. |
+| `--settings` | `object` | No | The settings for your campaign, including subject, from name, reply-to address, and more. |
+| `--settings.authenticate` | `boolean` | No | Whether Mailchimp [authenticated](https://mailchimp.com/help/about-email-authentication/) the campaign. Defaults to `true`. |
+| `--settings.auto-fb-post` | `string[]` | No | An array of [Facebook](https://mailchimp.com/help/connect-or-disconnect-the-facebook-integration/) page ids to auto-post to. |
+| `--settings.auto-footer` | `boolean` | No | Automatically append Mailchimp's [default footer](https://mailchimp.com/help/about-campaign-footers/) to the campaign. |
+| `--settings.auto-tweet` | `boolean` | No | Automatically tweet a link to the [campaign archive](https://mailchimp.com/help/about-email-campaign-archives-and-pages/) page when the campaign is sent. |
+| `--settings.fb-comments` | `boolean` | No | Allows Facebook comments on the campaign (also force-enables the Campaign Archive toolbar). Defaults to `true`. |
+| `--settings.folder-id` | `string` | No | If the campaign is listed in a folder, the id for that folder. |
+| `--settings.from-name` | `string` | No | The 'from' name on the campaign (not an email address). |
+| `--settings.inline-css` | `boolean` | No | Automatically inline the CSS included with the campaign content. |
+| `--settings.preview-text` | `string` | No | The preview text for the campaign. |
+| `--settings.reply-to` | `string` | No | The reply-to email address for the campaign. |
+| `--settings.subject-line` | `string` | No | The subject line for the campaign. |
+| `--settings.template-id` | `integer` | No | The id of the template to use. |
+| `--settings.title` | `string` | No | The title of the campaign. |
+| `--settings.to-name` | `string` | No | The campaign's custom 'To' name. Typically the first name [audience field](https://mailchimp.com/help/getting-started-with-merge-tags/). |
+| `--settings.use-conversation` | `boolean` | No | Use Mailchimp Conversation feature to manage out-of-office replies. |
+| `--social-card` | `object` | No | The preview for the campaign, rendered by social networks like Facebook and Twitter. [Learn more](https://mailchimp.com/help/enable-and-customize-social-cards/). |
+| `--social-card.description` | `string` | No | A short summary of the campaign to display. |
+| `--social-card.image-url` | `string` | No | The url for the header image for the card. |
+| `--social-card.title` | `string` | No | The title for the card. Typically the subject line of the campaign. |
+| `--tracking` | `object` | No | The tracking options for a campaign. |
+| `--tracking.capsule` | `object` | No | Deprecated |
+| `--tracking.capsule.notes` | `boolean` | No | Update contact notes for a campaign based on subscriber email addresses. |
+| `--tracking.clicktale` | `string` | No | The custom slug for [ClickTale](https://mailchimp.com/help/additional-tracking-options-for-campaigns/) tracking (max of 50 bytes). |
+| `--tracking.ecomm360` | `boolean` | No | Whether to enable e-commerce tracking. |
+| `--tracking.goal-tracking` | `boolean` | No | Deprecated |
+| `--tracking.google-analytics` | `string` | No | The custom slug for [Google Analytics](https://mailchimp.com/help/integrate-google-analytics-with-mailchimp/) tracking (max of 50 bytes). |
+| `--tracking.html-clicks` | `boolean` | No | Whether to [track clicks](https://mailchimp.com/help/enable-and-view-click-tracking/) in the HTML version of the campaign. Defaults to `true`. Cannot be set to false for variate campaigns. |
+| `--tracking.opens` | `boolean` | No | Whether to [track opens](https://mailchimp.com/help/about-open-tracking/). Defaults to `true`. Cannot be set to false for variate campaigns. |
+| `--tracking.salesforce` | `object` | No | Deprecated |
+| `--tracking.salesforce.campaign` | `boolean` | No | Create a campaign in a connected Salesforce account. |
+| `--tracking.salesforce.notes` | `boolean` | No | Update contact notes for a campaign based on subscriber email addresses. |
+| `--tracking.text-clicks` | `boolean` | No | Whether to [track clicks](https://mailchimp.com/help/enable-and-view-click-tracking/) in the plain-text version of the campaign. Defaults to `true`. Cannot be set to false for variate campaigns. |
+| `--variate-settings` | `object` | No | The settings specific to A/B test campaigns. |
+| `--variate-settings.from-names` | `string[]` | No | The possible from names. The number of from_names provided must match the number of reply_to_addresses. If no from_names are provided, settings.from_name will be used. |
+| `--variate-settings.reply-to-addresses` | `string[]` | No | The possible reply-to addresses. The number of reply_to_addresses provided must match the number of from_names. If no reply_to_addresses are provided, settings.reply_to will be used. |
+| `--variate-settings.send-times` | `string[]` | No | The possible send times to test. The times provided should be in the format YYYY-MM-DD HH:MM:SS or ISO 8601 date-time format. If send_times are provided to test, the test_size will be set to 100% and winner_criteria will be ignored. |
+| `--variate-settings.subject-lines` | `string[]` | No | The possible subject lines to test. If no subject lines are provided, settings.subject_line will be used. |
+| `--variate-settings.test-size` | `integer` | No | The percentage of recipients to send the test combinations to, must be a value between 10 and 100. |
+| `--variate-settings.wait-time` | `integer` | No | The number of minutes to wait before choosing the winning campaign. The value of wait_time must be greater than 0 and in whole hours, specified in minutes. |
+| `--variate-settings.winner-criteria` | `opens | clicks | manual | total_revenue` | No | The combination that performs the best. This may be determined automatically by click rate, open rate, or total revenue -- or you may choose manually based on the reporting data you find the most valuable. For Multivariate Campaigns testing send_time, winner_criteria is ignored. For Multivariate Campaigns with 'manual' as the winner_criteria, the winner must be chosen in the Mailchimp web application. |
 
 #### `mcapi campaigns update-feedback`
 
-Update a specific feedback message for a campaign.
+Update campaign feedback message
 
 `PATCH /3.0/campaigns/{campaign_id}/feedback/{feedback_id}`
 
@@ -833,18 +1073,38 @@ Update a specific feedback message for a campaign.
 |------|------|----------|-------------|
 | `--campaign-id` | `string` | Yes | The unique id for the campaign. |
 | `--feedback-id` | `string` | Yes | The unique id for the feedback message. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--block-id` | `integer` | No | The block id for the editable block that the feedback addresses. |
+| `--is-complete` | `boolean` | No | The status of feedback. |
+| `--message` | `string` | No | The content of the feedback. |
 
 #### `mcapi campaigns upsert-content`
 
-Set the content for a campaign.
+Set campaign content
 
 `PUT /3.0/campaigns/{campaign_id}/content`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--campaign-id` | `string` | Yes | The unique id for the campaign. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--archive-html` | `string` | No | The Archive HTML for the campaign. |
+| `--html` | `string` | No | The raw HTML for the campaign. |
+| `--plain-text` | `string` | No | The plain-text portion of the campaign. If left unspecified, we'll generate this automatically. |
+| `--variate-contents` | `object[]` | No | Content options for multivariate campaigns. |
+
+<!-- fern:cli:start -->
+---
+
+### `mcapi completion`
+
+Set up tab completion
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `<shell>` | `shell` | No | Print the script for this shell (bash, zsh, fish, powershell, elvish). Omit to enable completion for the shell you're using |
+
+<!-- fern:cli:end -->
 
 ---
 
@@ -852,13 +1112,16 @@ Set the content for a campaign.
 
 #### `mcapi connected-sites create`
 
-Create a new Mailchimp connected site.
+Add connected site
 
 `POST /3.0/connected-sites`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--domain` | `string` | Yes | The connected site domain. |
+| `--foreign-id` | `string` | Yes | The unique identifier for the site. |
+| `--list-id` | `string` | No | The unique identifier for the list associated with the connected site. Optional on create. Required before enabling the Mailchimp tracking pixel. |
 
 #### `mcapi connected-sites create-action-verify-script-installation`
 
@@ -872,7 +1135,7 @@ Verify that the connected sites script has been installed, either via the script
 
 #### `mcapi connected-sites delete`
 
-Remove a connected site from your Mailchimp account.
+Delete connected site
 
 `DELETE /3.0/connected-sites/{connected_site_id}`
 
@@ -882,7 +1145,7 @@ Remove a connected site from your Mailchimp account.
 
 #### `mcapi connected-sites get`
 
-Get information about a specific connected site.
+Get connected site
 
 `GET /3.0/connected-sites/{connected_site_id}`
 
@@ -894,7 +1157,7 @@ Get information about a specific connected site.
 
 #### `mcapi connected-sites list`
 
-Get all connected sites in an account.
+List connected sites
 
 `GET /3.0/connected-sites`
 
@@ -904,6 +1167,38 @@ Get all connected sites in an account.
 | `--exclude-fields` | `string[]` | No | A comma-separated list of fields to exclude. Reference parameters of sub-objects with dot notation. |
 | `--count` | `integer` | No | The number of records to return. Default value is 10. Maximum value is 1000 |
 | `--offset` | `integer` | No | Used for [pagination](https://mailchimp.com/developer/marketing/docs/methods-parameters/#pagination), this is the number of records from a collection to skip. Default value is 0. |
+
+#### `mcapi connected-sites patch-connected-sites-id`
+
+Update a connected site. Only `list_id` can be updated. If the Mailchimp tracking pixel is enabled, its settings are refreshed to use the new list. If that refresh fails, the `list_id` change is kept and an error is returned; retrying the request is safe.
+
+`PATCH /3.0/connected-sites/{connected_site_id}`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--connected-site-id` | `string` | Yes | The unique identifier for the site. |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--list-id` | `string` | Yes | The unique identifier for the list associated with the connected site. Required before enabling the Mailchimp tracking pixel. Can only be set for connected sites that aren't linked to an e-commerce store. |
+
+#### `mcapi connected-sites post-connected-sites-id-actions-disable-pixel`
+
+Disable pixel for connected site
+
+`POST /3.0/connected-sites/{connected_site_id}/actions/disable-pixel`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--connected-site-id` | `string` | Yes | The unique identifier for the site. |
+
+#### `mcapi connected-sites post-connected-sites-id-actions-enable-pixel`
+
+Enable the Mailchimp tracking pixel for a connected site. The connected site should have an associated list (`list_id`, set when creating or updating the connected site); enabling may fail with a 400 error if no list is associated.
+
+`POST /3.0/connected-sites/{connected_site_id}/actions/enable-pixel`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--connected-site-id` | `string` | Yes | The unique identifier for the site. |
 
 ---
 
@@ -979,7 +1274,8 @@ A step trigger in an Automation flow. To use it, create a starting point or step
 |------|------|----------|-------------|
 | `--journey-id` | `integer` | Yes | The id for the flow. |
 | `--step-id` | `integer` | Yes | The id for the Step. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--email-address` | `string` | Yes | The list member's email address. |
 
 ---
 
@@ -987,28 +1283,74 @@ A step trigger in an Automation flow. To use it, create a starting point or step
 
 #### `mcapi ecommerce create-store`
 
-Add a new store to your Mailchimp account.
+Add store
 
 `POST /3.0/ecommerce/stores`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--address` | `object` | No | The store address. |
+| `--address.address1` | `string` | No | The store's mailing address. |
+| `--address.address2` | `string` | No | An additional field for the store's mailing address. |
+| `--address.city` | `string` | No | The city the store is located in. |
+| `--address.country` | `string` | No | The store's country. |
+| `--address.country-code` | `string` | No | The two-letter code for to the store's country. |
+| `--address.latitude` | `string` | No | The latitude of the store location. |
+| `--address.longitude` | `string` | No | The longitude of the store location. |
+| `--address.postal-code` | `string` | No | The store's postal or zip code. |
+| `--address.province` | `string` | No | The store's state name or normalized province. |
+| `--address.province-code` | `string` | No | The two-letter code for the store's province or state. |
+| `--currency-code` | `string` | Yes | The three-letter ISO 4217 code for the currency that the store accepts. |
+| `--domain` | `string` | No | The store domain. This parameter is required for Connected Sites and Google Ads. |
+| `--email-address` | `string` | No | The email address for the store. |
+| `--id` | `string` | Yes | The unique identifier for the store. |
+| `--is-syncing` | `boolean` | No | Whether to disable automations because the store is currently [syncing](https://mailchimp.com/developer/marketing/docs/e-commerce/#pausing-store-automations). |
+| `--list-id` | `string` | Yes | The unique identifier for the list associated with the store. The `list_id` for a specific store cannot change. |
+| `--money-format` | `string` | No | The currency format for the store. For example: `$`, `£`, etc. |
+| `--name` | `string` | Yes | The name of the store. |
+| `--phone` | `string` | No | The store phone number. |
+| `--platform` | `string` | No | The e-commerce platform of the store. |
+| `--primary-locale` | `string` | No | The primary locale for the store. For example: `en`, `de`, etc. |
+| `--timezone` | `string` | No | The timezone for the store. |
 
 #### `mcapi ecommerce create-store-cart`
 
-Add a new cart to a store.
+Add cart
 
 `POST /3.0/ecommerce/stores/{store_id}/carts`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--campaign-id` | `string` | No | A string that uniquely identifies the campaign for a cart. |
+| `--checkout-url` | `string` | No | The URL for the cart. This parameter is required for [Abandoned Cart](https://mailchimp.com/help/create-a-classic-abandoned-cart-email/) automations. |
+| `--currency-code` | `string` | Yes | The three-letter ISO 4217 code for the currency that the cart uses. |
+| `--customer` | `object` | No | Information about a specific customer. For existing customers include only the `id` parameter in the `customer` object body. |
+| `--customer.address` | `object` | No | The customer's address. |
+| `--customer.address.address1` | `string` | No | The mailing address of the customer. |
+| `--customer.address.address2` | `string` | No | An additional field for the customer's mailing address. |
+| `--customer.address.city` | `string` | No | The city the customer is located in. |
+| `--customer.address.country` | `string` | No | The customer's country. |
+| `--customer.address.country-code` | `string` | No | The two-letter code for the customer's country. |
+| `--customer.address.postal-code` | `string` | No | The customer's postal or zip code. |
+| `--customer.address.province` | `string` | No | The customer's state name or normalized province. |
+| `--customer.address.province-code` | `string` | No | The two-letter code for the customer's province or state. |
+| `--customer.company` | `string` | No | The customer's company. |
+| `--customer.email-address` | `string` | No | The customer's email address. |
+| `--customer.first-name` | `string` | No | The customer's first name. |
+| `--customer.id` | `string` | Yes | A unique identifier for the customer. Limited to 50 characters. |
+| `--customer.last-name` | `string` | No | The customer's last name. |
+| `--customer.opt-in-status` | `boolean` | No | The customer's opt-in status. This value will never overwrite the opt-in status of a pre-existing Mailchimp list member, but will apply to list members that are added through the e-commerce API endpoints. Customers who don't opt in to your Mailchimp list [will be added as `Transactional` members](https://mailchimp.com/developer/marketing/docs/e-commerce/#customers). |
+| `--id` | `string` | Yes | A unique identifier for the cart. |
+| `--lines` | `object[]` | Yes | An array of the cart's line items. |
+| `--order-total` | `string` | Yes |  |
+| `--tax-total` | `string` | No |  |
 
 #### `mcapi ecommerce create-store-cart-line`
 
-Add a new line item to an existing cart.
+Add cart line item
 
 `POST /3.0/ecommerce/stores/{store_id}/carts/{cart_id}/lines`
 
@@ -1016,33 +1358,122 @@ Add a new line item to an existing cart.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--cart-id` | `string` | Yes | The id for the cart. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--id` | `string` | Yes | A unique identifier for the cart line item. |
+| `--price` | `string` | Yes |  |
+| `--product-id` | `string` | Yes | A unique identifier for the product associated with the cart line item. |
+| `--product-variant-id` | `string` | Yes | A unique identifier for the product variant associated with the cart line item. |
+| `--quantity` | `integer` | Yes | The quantity of a cart line item. |
 
 #### `mcapi ecommerce create-store-customer`
 
-Add a new customer to a store.
+Add customer
 
 `POST /3.0/ecommerce/stores/{store_id}/customers`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--address` | `object` | No | The customer's address. |
+| `--address.address1` | `string` | No | The mailing address of the customer. |
+| `--address.address2` | `string` | No | An additional field for the customer's mailing address. |
+| `--address.city` | `string` | No | The city the customer is located in. |
+| `--address.country` | `string` | No | The customer's country. |
+| `--address.country-code` | `string` | No | The two-letter code for the customer's country. |
+| `--address.postal-code` | `string` | No | The customer's postal or zip code. |
+| `--address.province` | `string` | No | The customer's state name or normalized province. |
+| `--address.province-code` | `string` | No | The two-letter code for the customer's province or state. |
+| `--company` | `string` | No | The customer's company. |
+| `--email-address` | `string` | No | The customer's email address. |
+| `--first-name` | `string` | No | The customer's first name. |
+| `--id` | `string` | Yes | A unique identifier for the customer. Limited to 50 characters. |
+| `--last-name` | `string` | No | The customer's last name. |
+| `--opt-in-status` | `boolean` | Yes | The customer's opt-in status. This value will never overwrite the opt-in status of a pre-existing Mailchimp list member, but will apply to list members that are added through the e-commerce API endpoints. Customers who don't opt in to your Mailchimp list [will be added as `Transactional` members](https://mailchimp.com/developer/marketing/docs/e-commerce/#customers). |
+| `--sms-phone-number` | `string` | No | A US phone number for SMS contact. |
+| `--total-spent` | `string` | No |  |
 
 #### `mcapi ecommerce create-store-order`
 
-Add a new order to a store.
+Add order
 
 `POST /3.0/ecommerce/stores/{store_id}/orders`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--billing-address` | `object` | No | The billing address for the order. |
+| `--billing-address.address1` | `string` | No | The billing address for the order. |
+| `--billing-address.address2` | `string` | No | An additional field for the billing address. |
+| `--billing-address.city` | `string` | No | The city in the billing address. |
+| `--billing-address.company` | `string` | No | The company associated with the billing address. |
+| `--billing-address.country` | `string` | No | The country in the billing address. |
+| `--billing-address.country-code` | `string` | No | The two-letter code for the country in the billing address. |
+| `--billing-address.latitude` | `string` | No | The latitude for the billing address location. |
+| `--billing-address.longitude` | `string` | No | The longitude for the billing address location. |
+| `--billing-address.name` | `string` | No | The name associated with the billing address. |
+| `--billing-address.phone` | `string` | No | The phone number for the billing address |
+| `--billing-address.postal-code` | `string` | No | The postal or zip code in the billing address. |
+| `--billing-address.province` | `string` | No | The state or normalized province in the billing address. |
+| `--billing-address.province-code` | `string` | No | The two-letter code for the province in the billing address. |
+| `--campaign-id` | `string` | No | A string that uniquely identifies the campaign for an order. |
+| `--cancelled-at-foreign` | `string` | No | The date and time the order was cancelled in ISO 8601 format. Note: passing a value for this parameter will cancel the order being created. |
+| `--cart-id` | `string` | No | A cart id that the order was placed for. |
+| `--currency-code` | `string` | Yes | The three-letter ISO 4217 code for the currency that the store accepts. |
+| `--customer` | `object` | No | Information about a specific customer. For existing customers include only the `id` parameter in the `customer` object body. |
+| `--customer.address` | `object` | No | The customer's address. |
+| `--customer.address.address1` | `string` | No | The mailing address of the customer. |
+| `--customer.address.address2` | `string` | No | An additional field for the customer's mailing address. |
+| `--customer.address.city` | `string` | No | The city the customer is located in. |
+| `--customer.address.country` | `string` | No | The customer's country. |
+| `--customer.address.country-code` | `string` | No | The two-letter code for the customer's country. |
+| `--customer.address.postal-code` | `string` | No | The customer's postal or zip code. |
+| `--customer.address.province` | `string` | No | The customer's state name or normalized province. |
+| `--customer.address.province-code` | `string` | No | The two-letter code for the customer's province or state. |
+| `--customer.company` | `string` | No | The customer's company. |
+| `--customer.email-address` | `string` | No | The customer's email address. |
+| `--customer.first-name` | `string` | No | The customer's first name. |
+| `--customer.id` | `string` | Yes | A unique identifier for the customer. Limited to 50 characters. |
+| `--customer.last-name` | `string` | No | The customer's last name. |
+| `--customer.opt-in-status` | `boolean` | No | The customer's opt-in status. This value will never overwrite the opt-in status of a pre-existing Mailchimp list member, but will apply to list members that are added through the e-commerce API endpoints. Customers who don't opt in to your Mailchimp list [will be added as `Transactional` members](https://mailchimp.com/developer/marketing/docs/e-commerce/#customers). |
+| `--discount-total` | `string` | No |  |
+| `--financial-status` | `string` | No | The order status. Use this parameter to trigger [Order Notifications](https://mailchimp.com/developer/marketing/docs/e-commerce/#order-notifications). |
+| `--fulfillment-status` | `string` | No | The fulfillment status for the order. Use this parameter to trigger [Order Notifications](https://mailchimp.com/developer/marketing/docs/e-commerce/#order-notifications). |
+| `--id` | `string` | Yes | A unique identifier for the order. |
+| `--landing-site` | `string` | No | The URL for the page where the buyer landed when entering the shop. |
+| `--lines` | `object[]` | Yes | An array of the order's line items. |
+| `--order-total` | `string` | Yes |  |
+| `--order-url` | `string` | No | The URL for the order. |
+| `--outreach` | `object` | No | The outreach associated with this order. For example, an email campaign or Facebook ad. |
+| `--outreach.id` | `string` | No | A unique identifier for the outreach. Can be an email campaign ID. |
+| `--processed-at-foreign` | `string` | No | The date and time the order was processed in ISO 8601 format. |
+| `--promos` | `object[]` | No | The promo codes applied on the order |
+| `--shipping-address` | `object` | No | The shipping address for the order. |
+| `--shipping-address.address1` | `string` | No | The shipping address for the order. |
+| `--shipping-address.address2` | `string` | No | An additional field for the shipping address. |
+| `--shipping-address.city` | `string` | No | The city in the order's shipping address. |
+| `--shipping-address.company` | `string` | No | The company associated with the shipping address. |
+| `--shipping-address.country` | `string` | No | The country in the shipping address. |
+| `--shipping-address.country-code` | `string` | No | The two-letter code for the country in the shipping address. |
+| `--shipping-address.latitude` | `string` | No | The latitude for the shipping address location. |
+| `--shipping-address.longitude` | `string` | No | The longitude for the shipping address location. |
+| `--shipping-address.name` | `string` | No | The name associated with an order's shipping address. |
+| `--shipping-address.phone` | `string` | No | The phone number for the order's shipping address. |
+| `--shipping-address.postal-code` | `string` | No | The postal or zip code in the shipping address. |
+| `--shipping-address.province` | `string` | No | The state or normalized province in the order's shipping address. |
+| `--shipping-address.province-code` | `string` | No | The two-letter code for the province or state in the shipping address. |
+| `--shipping-total` | `string` | No |  |
+| `--tax-total` | `string` | No |  |
+| `--tracking-carrier` | `string` | No | The tracking carrier associated with the order. |
+| `--tracking-code` | `prec` | No | The Mailchimp tracking code for the order. Uses the 'mc_tc' parameter in E-Commerce tracking URLs. |
+| `--tracking-number` | `string` | No | The tracking number associated with the order. |
+| `--tracking-url` | `string` | No | The tracking URL associated with the order. |
+| `--updated-at-foreign` | `string` | No | The date and time the order was updated in ISO 8601 format. |
 
 #### `mcapi ecommerce create-store-order-line`
 
-Add a new line item to an existing order.
+Add order line item
 
 `POST /3.0/ecommerce/stores/{store_id}/orders/{order_id}/lines`
 
@@ -1050,22 +1481,51 @@ Add a new line item to an existing order.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--order-id` | `string` | Yes | The id for the order in a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--discount` | `string` | No |  |
+| `--id` | `string` | Yes | A unique identifier for the order line item. |
+| `--price` | `string` | Yes |  |
+| `--product` | `object` | No | Information about a specific product. |
+| `--product.description` | `string` | No | The description of a product. |
+| `--product.handle` | `string` | No | The handle of a product. |
+| `--product.id` | `string` | No | A unique identifier for the product. |
+| `--product.image-url` | `string` | No | The image URL for a product. |
+| `--product.images` | `object[]` | No | An array of the product's images. |
+| `--product.published-at-foreign` | `string` | No | The date and time the product was published. |
+| `--product.title` | `string` | No | The title of a product. |
+| `--product.type` | `string` | No | The type of product. |
+| `--product.url` | `string` | No | The URL for a product. |
+| `--product.variants` | `object[]` | No | An array of the product's variants. At least one variant is required for each product. A variant can use the same `id` and `title` as the parent product. |
+| `--product.vendor` | `string` | No | The vendor for a product. |
+| `--product-id` | `string` | Yes | A unique identifier for the product associated with the order line item. |
+| `--product-variant-id` | `string` | Yes | A unique identifier for the product variant associated with the order line item. |
+| `--quantity` | `integer` | Yes | The quantity of an order line item. |
 
 #### `mcapi ecommerce create-store-product`
 
-Add a new product to a store.
+Add product
 
 `POST /3.0/ecommerce/stores/{store_id}/products`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--description` | `string` | No | The description of a product. |
+| `--handle` | `string` | No | The handle of a product. |
+| `--id` | `string` | Yes | A unique identifier for the product. |
+| `--image-url` | `string` | No | The image URL for a product. |
+| `--images` | `object[]` | No | An array of the product's images. |
+| `--published-at-foreign` | `string` | No | The date and time the product was published. |
+| `--title` | `string` | Yes | The title of a product. |
+| `--type` | `string` | No | The type of product. |
+| `--url` | `string` | No | The URL for a product. |
+| `--variants` | `object[]` | Yes | An array of the product's variants. At least one variant is required for each product. A variant can use the same `id` and `title` as the parent product. |
+| `--vendor` | `string` | No | The vendor for a product. |
 
 #### `mcapi ecommerce create-store-product-image`
 
-Add a new image to the product.
+Add product image
 
 `POST /3.0/ecommerce/stores/{store_id}/products/{product_id}/images`
 
@@ -1073,11 +1533,14 @@ Add a new image to the product.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--product-id` | `string` | Yes | The id for the product of a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--id` | `string` | Yes | A unique identifier for the product image. |
+| `--url` | `string` | Yes | The URL for a product image. |
+| `--variant-ids` | `string[]` | No | The list of product variants using the image. |
 
 #### `mcapi ecommerce create-store-product-variant`
 
-Add a new variant to the product.
+Add product variant
 
 `POST /3.0/ecommerce/stores/{store_id}/products/{product_id}/variants`
 
@@ -1085,22 +1548,42 @@ Add a new variant to the product.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--product-id` | `string` | Yes | The id for the product of a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--backorders` | `string` | No | The backorders of a product variant. |
+| `--id` | `string` | Yes | A unique identifier for the product variant. |
+| `--image-url` | `string` | No | The image URL for a product variant. |
+| `--inventory-quantity` | `integer` | No | The inventory quantity of a product variant. |
+| `--price` | `string` | No |  |
+| `--sku` | `string` | No | The stock keeping unit (SKU) of a product variant. |
+| `--title` | `string` | Yes | The title of a product variant. |
+| `--url` | `string` | No | The URL for a product variant. |
+| `--visibility` | `string` | No | The visibility of a product variant. |
 
 #### `mcapi ecommerce create-store-promo-rule`
 
-Add a new promo rule to a store.
+Add promo rule
 
 `POST /3.0/ecommerce/stores/{store_id}/promo-rules`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--amount` | `string` | Yes |  |
+| `--created-at-foreign` | `string` | No | The date and time the promotion was created in ISO 8601 format. |
+| `--description` | `string` | Yes | The description of a promotion restricted to UTF-8 characters with max length 255. |
+| `--enabled` | `boolean` | No | Whether the promo rule is currently enabled. |
+| `--ends-at` | `string` | No |  |
+| `--id` | `string` | Yes | A unique identifier for the promo rule. If Ecommerce platform does not support promo rule, use promo code id as promo rule id. Restricted to UTF-8 characters with max length 50. |
+| `--starts-at` | `string` | No |  |
+| `--target` | `per_item | total | shipping` | Yes | The target that the discount applies to. |
+| `--title` | `string` | No | The title that will show up in promotion campaign. Restricted to UTF-8 characters with max length of 100 bytes. |
+| `--type` | `fixed | percentage` | Yes | Type of discount. For free shipping set type to fixed. |
+| `--updated-at-foreign` | `string` | No | The date and time the promotion was updated in ISO 8601 format. |
 
 #### `mcapi ecommerce create-store-promo-rule-promo-code`
 
-Add a new promo code to a store.
+Add promo code
 
 `POST /3.0/ecommerce/stores/{store_id}/promo-rules/{promo_rule_id}/promo-codes`
 
@@ -1108,7 +1591,14 @@ Add a new promo code to a store.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--promo-rule-id` | `string` | Yes | The id for the promo rule of a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--code` | `string` | Yes | The discount code. Restricted to UTF-8 characters with max length 50. |
+| `--created-at-foreign` | `string` | No | The date and time the promotion was created in ISO 8601 format. |
+| `--enabled` | `boolean` | No | Whether the promo code is currently enabled. |
+| `--id` | `string` | Yes | A unique identifier for the promo code. Restricted to UTF-8 characters with max length 50. |
+| `--redemption-url` | `string` | Yes | The url that should be used in the promotion campaign restricted to UTF-8 characters with max length 2000. |
+| `--updated-at-foreign` | `string` | No | The date and time the promotion was updated in ISO 8601 format. |
+| `--usage-count` | `integer` | No | Number of times promo code has been used. |
 
 #### `mcapi ecommerce delete-store`
 
@@ -1122,7 +1612,7 @@ Delete a store. Deleting a store will also delete any associated subresources, i
 
 #### `mcapi ecommerce delete-store-cart`
 
-Delete a cart.
+Delete cart
 
 `DELETE /3.0/ecommerce/stores/{store_id}/carts/{cart_id}`
 
@@ -1133,7 +1623,7 @@ Delete a cart.
 
 #### `mcapi ecommerce delete-store-cart-line`
 
-Delete a specific cart line item.
+Delete cart line item
 
 `DELETE /3.0/ecommerce/stores/{store_id}/carts/{cart_id}/lines/{line_id}`
 
@@ -1145,7 +1635,7 @@ Delete a specific cart line item.
 
 #### `mcapi ecommerce delete-store-customer`
 
-Delete a customer from a store.
+Delete customer
 
 `DELETE /3.0/ecommerce/stores/{store_id}/customers/{customer_id}`
 
@@ -1156,7 +1646,7 @@ Delete a customer from a store.
 
 #### `mcapi ecommerce delete-store-order`
 
-Delete an order.
+Delete order
 
 `DELETE /3.0/ecommerce/stores/{store_id}/orders/{order_id}`
 
@@ -1167,7 +1657,7 @@ Delete an order.
 
 #### `mcapi ecommerce delete-store-order-line`
 
-Delete a specific order line item.
+Delete order line item
 
 `DELETE /3.0/ecommerce/stores/{store_id}/orders/{order_id}/lines/{line_id}`
 
@@ -1179,7 +1669,7 @@ Delete a specific order line item.
 
 #### `mcapi ecommerce delete-store-product`
 
-Delete a product.
+Delete product
 
 `DELETE /3.0/ecommerce/stores/{store_id}/products/{product_id}`
 
@@ -1190,7 +1680,7 @@ Delete a product.
 
 #### `mcapi ecommerce delete-store-product-image`
 
-Delete a product image.
+Delete product image
 
 `DELETE /3.0/ecommerce/stores/{store_id}/products/{product_id}/images/{image_id}`
 
@@ -1202,7 +1692,7 @@ Delete a product image.
 
 #### `mcapi ecommerce delete-store-product-variant`
 
-Delete a product variant.
+Delete product variant
 
 `DELETE /3.0/ecommerce/stores/{store_id}/products/{product_id}/variants/{variant_id}`
 
@@ -1214,7 +1704,7 @@ Delete a product variant.
 
 #### `mcapi ecommerce delete-store-promo-rule`
 
-Delete a promo rule from a store.
+Delete promo rule
 
 `DELETE /3.0/ecommerce/stores/{store_id}/promo-rules/{promo_rule_id}`
 
@@ -1225,7 +1715,7 @@ Delete a promo rule from a store.
 
 #### `mcapi ecommerce delete-store-promo-rule-promo-code`
 
-Delete a promo code from a store.
+Delete promo code
 
 `DELETE /3.0/ecommerce/stores/{store_id}/promo-rules/{promo_rule_id}/promo-codes/{promo_code_id}`
 
@@ -1237,7 +1727,7 @@ Delete a promo code from a store.
 
 #### `mcapi ecommerce get-store`
 
-Get information about a specific store.
+Get store info
 
 `GET /3.0/ecommerce/stores/{store_id}`
 
@@ -1249,7 +1739,7 @@ Get information about a specific store.
 
 #### `mcapi ecommerce get-store-cart`
 
-Get information about a specific cart.
+Get cart info
 
 `GET /3.0/ecommerce/stores/{store_id}/carts/{cart_id}`
 
@@ -1262,7 +1752,7 @@ Get information about a specific cart.
 
 #### `mcapi ecommerce get-store-cart-line`
 
-Get information about a specific cart line item.
+Get cart line item
 
 `GET /3.0/ecommerce/stores/{store_id}/carts/{cart_id}/lines/{line_id}`
 
@@ -1276,7 +1766,7 @@ Get information about a specific cart line item.
 
 #### `mcapi ecommerce get-store-customer`
 
-Get information about a specific customer.
+Get customer info
 
 `GET /3.0/ecommerce/stores/{store_id}/customers/{customer_id}`
 
@@ -1289,7 +1779,7 @@ Get information about a specific customer.
 
 #### `mcapi ecommerce get-store-order`
 
-Get information about a specific order.
+Get order info
 
 `GET /3.0/ecommerce/stores/{store_id}/orders/{order_id}`
 
@@ -1302,7 +1792,7 @@ Get information about a specific order.
 
 #### `mcapi ecommerce get-store-order-line`
 
-Get information about a specific order line item.
+Get order line item
 
 `GET /3.0/ecommerce/stores/{store_id}/orders/{order_id}/lines/{line_id}`
 
@@ -1316,7 +1806,7 @@ Get information about a specific order line item.
 
 #### `mcapi ecommerce get-store-product`
 
-Get information about a specific product.
+Get product info
 
 `GET /3.0/ecommerce/stores/{store_id}/products/{product_id}`
 
@@ -1329,7 +1819,7 @@ Get information about a specific product.
 
 #### `mcapi ecommerce get-store-product-image`
 
-Get information about a specific product image.
+Get product image info
 
 `GET /3.0/ecommerce/stores/{store_id}/products/{product_id}/images/{image_id}`
 
@@ -1343,7 +1833,7 @@ Get information about a specific product image.
 
 #### `mcapi ecommerce get-store-product-variant`
 
-Get information about a specific product variant.
+Get product variant info
 
 `GET /3.0/ecommerce/stores/{store_id}/products/{product_id}/variants/{variant_id}`
 
@@ -1357,7 +1847,7 @@ Get information about a specific product variant.
 
 #### `mcapi ecommerce get-store-promo-rule`
 
-Get information about a specific promo rule.
+Get promo rule
 
 `GET /3.0/ecommerce/stores/{store_id}/promo-rules/{promo_rule_id}`
 
@@ -1370,7 +1860,7 @@ Get information about a specific promo rule.
 
 #### `mcapi ecommerce get-store-promo-rule-promo-code`
 
-Get information about a specific promo code.
+Get promo code
 
 `GET /3.0/ecommerce/stores/{store_id}/promo-rules/{promo_rule_id}/promo-codes/{promo_code_id}`
 
@@ -1384,13 +1874,13 @@ Get information about a specific promo code.
 
 #### `mcapi ecommerce list`
 
-Get information about the e-commerce endpoint's resources.
+List e-commerce api resources
 
 `GET /3.0/ecommerce`
 
 #### `mcapi ecommerce list-orders`
 
-Get information about an account's orders.
+List account orders
 
 `GET /3.0/ecommerce/orders`
 
@@ -1407,7 +1897,7 @@ Get information about an account's orders.
 
 #### `mcapi ecommerce list-store-cart-lines`
 
-Get information about a cart's line items.
+List cart line items
 
 `GET /3.0/ecommerce/stores/{store_id}/carts/{cart_id}/lines`
 
@@ -1422,7 +1912,7 @@ Get information about a cart's line items.
 
 #### `mcapi ecommerce list-store-carts`
 
-Get information about a store's carts.
+List carts
 
 `GET /3.0/ecommerce/stores/{store_id}/carts`
 
@@ -1436,7 +1926,7 @@ Get information about a store's carts.
 
 #### `mcapi ecommerce list-store-customers`
 
-Get information about a store's customers.
+List customers
 
 `GET /3.0/ecommerce/stores/{store_id}/customers`
 
@@ -1451,7 +1941,7 @@ Get information about a store's customers.
 
 #### `mcapi ecommerce list-store-order-lines`
 
-Get information about an order's line items.
+List order line items
 
 `GET /3.0/ecommerce/stores/{store_id}/orders/{order_id}/lines`
 
@@ -1466,7 +1956,7 @@ Get information about an order's line items.
 
 #### `mcapi ecommerce list-store-orders`
 
-Get information about a store's orders.
+List orders
 
 `GET /3.0/ecommerce/stores/{store_id}/orders`
 
@@ -1484,7 +1974,7 @@ Get information about a store's orders.
 
 #### `mcapi ecommerce list-store-product-images`
 
-Get information about a product's images.
+List product images
 
 `GET /3.0/ecommerce/stores/{store_id}/products/{product_id}/images`
 
@@ -1499,7 +1989,7 @@ Get information about a product's images.
 
 #### `mcapi ecommerce list-store-product-variants`
 
-Get information about a product's variants.
+List product variants
 
 `GET /3.0/ecommerce/stores/{store_id}/products/{product_id}/variants`
 
@@ -1514,7 +2004,7 @@ Get information about a product's variants.
 
 #### `mcapi ecommerce list-store-products`
 
-Get information about a store's products.
+List product
 
 `GET /3.0/ecommerce/stores/{store_id}/products`
 
@@ -1528,7 +2018,7 @@ Get information about a store's products.
 
 #### `mcapi ecommerce list-store-promo-rule-promo-codes`
 
-Get information about a store's promo codes.
+List promo codes
 
 `GET /3.0/ecommerce/stores/{store_id}/promo-rules/{promo_rule_id}/promo-codes`
 
@@ -1543,7 +2033,7 @@ Get information about a store's promo codes.
 
 #### `mcapi ecommerce list-store-promo-rules`
 
-Get information about a store's promo rules.
+List promo rules
 
 `GET /3.0/ecommerce/stores/{store_id}/promo-rules`
 
@@ -1557,7 +2047,7 @@ Get information about a store's promo rules.
 
 #### `mcapi ecommerce list-stores`
 
-Get information about all stores in the account.
+List stores
 
 `GET /3.0/ecommerce/stores`
 
@@ -1570,18 +2060,39 @@ Get information about all stores in the account.
 
 #### `mcapi ecommerce update-store`
 
-Update a store.
+Update store
 
 `PATCH /3.0/ecommerce/stores/{store_id}`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--address` | `object` | No | The store address. |
+| `--address.address1` | `string` | No | The store's mailing address. |
+| `--address.address2` | `string` | No | An additional field for the store's mailing address. |
+| `--address.city` | `string` | No | The city the store is located in. |
+| `--address.country` | `string` | No | The store's country. |
+| `--address.country-code` | `string` | No | The two-letter code for to the store's country. |
+| `--address.latitude` | `string` | No | The latitude of the store location. |
+| `--address.longitude` | `string` | No | The longitude of the store location. |
+| `--address.postal-code` | `string` | No | The store's postal or zip code. |
+| `--address.province` | `string` | No | The store's state name or normalized province. |
+| `--address.province-code` | `string` | No | The two-letter code for the store's province or state. |
+| `--currency-code` | `string` | No | The three-letter ISO 4217 code for the currency that the store accepts. |
+| `--domain` | `string` | No | The store domain. |
+| `--email-address` | `string` | No | The email address for the store. |
+| `--is-syncing` | `boolean` | No | Whether to disable automations because the store is currently [syncing](https://mailchimp.com/developer/marketing/docs/e-commerce/#pausing-store-automations). |
+| `--money-format` | `string` | No | The currency format for the store. For example: `$`, `£`, etc. |
+| `--name` | `string` | No | The name of the store. |
+| `--phone` | `string` | No | The store phone number. |
+| `--platform` | `string` | No | The e-commerce platform of the store. |
+| `--primary-locale` | `string` | No | The primary locale for the store. For example: `en`, `de`, etc. |
+| `--timezone` | `string` | No | The timezone for the store. |
 
 #### `mcapi ecommerce update-store-cart`
 
-Update a specific cart.
+Update cart
 
 `PATCH /3.0/ecommerce/stores/{store_id}/carts/{cart_id}`
 
@@ -1589,11 +2100,34 @@ Update a specific cart.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--cart-id` | `string` | Yes | The id for the cart. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--campaign-id` | `string` | No | A string that uniquely identifies the campaign associated with a cart. |
+| `--checkout-url` | `string` | No | The URL for the cart. This parameter is required for [Abandoned Cart](https://mailchimp.com/help/create-a-classic-abandoned-cart-email/) automations. |
+| `--currency-code` | `string` | No | The three-letter ISO 4217 code for the currency that the cart uses. |
+| `--customer` | `object` | No | Information about a specific customer. Orders for existing customers should include only the `id` parameter in the `customer` object body. |
+| `--customer.address` | `object` | No | The customer's address. |
+| `--customer.address.address1` | `string` | No | The mailing address of the customer. |
+| `--customer.address.address2` | `string` | No | An additional field for the customer's mailing address. |
+| `--customer.address.city` | `string` | No | The city the customer is located in. |
+| `--customer.address.country` | `string` | No | The customer's country. |
+| `--customer.address.country-code` | `string` | No | The two-letter code for the customer's country. |
+| `--customer.address.postal-code` | `string` | No | The customer's postal or zip code. |
+| `--customer.address.province` | `string` | No | The customer's state name or normalized province. |
+| `--customer.address.province-code` | `string` | No | The two-letter code for the customer's province or state. |
+| `--customer.company` | `string` | No | The customer's company. |
+| `--customer.first-name` | `string` | No | The customer's first name. |
+| `--customer.id` | `string` | No | A unique identifier for the customer. Limited to 50 characters. |
+| `--customer.last-name` | `string` | No | The customer's last name. |
+| `--customer.opt-in-status` | `boolean` | No | The customer's opt-in status. This value will never overwrite the opt-in status of a pre-existing Mailchimp list member, but will apply to list members that are added through the e-commerce API endpoints. Customers who don't opt in to your Mailchimp list [will be added as `Transactional` members](https://mailchimp.com/developer/marketing/docs/e-commerce/#customers). |
+| `--customer.total-spent` | `string` | No |  |
+| `--id` | `string` | No | A unique identifier for the cart. |
+| `--lines` | `object[]` | No | An array of the cart's line items. |
+| `--order-total` | `string` | No |  |
+| `--tax-total` | `string` | No |  |
 
 #### `mcapi ecommerce update-store-cart-line`
 
-Update a specific cart line item.
+Update cart line item
 
 `PATCH /3.0/ecommerce/stores/{store_id}/carts/{cart_id}/lines/{line_id}`
 
@@ -1602,11 +2136,15 @@ Update a specific cart line item.
 | `--store-id` | `string` | Yes | The store id. |
 | `--cart-id` | `string` | Yes | The id for the cart. |
 | `--line-id` | `string` | Yes | The id for the line item of a cart. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--price` | `string` | No |  |
+| `--product-id` | `string` | No | A unique identifier for the product associated with the cart line item. |
+| `--product-variant-id` | `string` | No | A unique identifier for the product variant associated with the cart line item. |
+| `--quantity` | `integer` | No | The quantity of a cart line item. |
 
 #### `mcapi ecommerce update-store-customer`
 
-Update a customer.
+Update customer
 
 `PATCH /3.0/ecommerce/stores/{store_id}/customers/{customer_id}`
 
@@ -1614,11 +2152,26 @@ Update a customer.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--customer-id` | `string` | Yes | The id for the customer of a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--address` | `object` | No | The customer's address. |
+| `--address.address1` | `string` | No | The mailing address of the customer. |
+| `--address.address2` | `string` | No | An additional field for the customer's mailing address. |
+| `--address.city` | `string` | No | The city the customer is located in. |
+| `--address.country` | `string` | No | The customer's country. |
+| `--address.country-code` | `string` | No | The two-letter code for the customer's country. |
+| `--address.postal-code` | `string` | No | The customer's postal or zip code. |
+| `--address.province` | `string` | No | The customer's state name or normalized province. |
+| `--address.province-code` | `string` | No | The two-letter code for the customer's province or state. |
+| `--company` | `string` | No | The customer's company. |
+| `--first-name` | `string` | No | The customer's first name. |
+| `--id` | `string` | No | A unique identifier for the customer. Limited to 50 characters. |
+| `--last-name` | `string` | No | The customer's last name. |
+| `--opt-in-status` | `boolean` | No | The customer's opt-in status. This value will never overwrite the opt-in status of a pre-existing Mailchimp list member, but will apply to list members that are added through the e-commerce API endpoints. Customers who don't opt in to your Mailchimp list [will be added as `Transactional` members](https://mailchimp.com/developer/marketing/docs/e-commerce/#customers). |
+| `--total-spent` | `string` | No |  |
 
 #### `mcapi ecommerce update-store-order`
 
-Update a specific order.
+Update order
 
 `PATCH /3.0/ecommerce/stores/{store_id}/orders/{order_id}`
 
@@ -1626,11 +2179,78 @@ Update a specific order.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--order-id` | `string` | Yes | The id for the order in a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--billing-address` | `object` | No | The billing address for the order. |
+| `--billing-address.address1` | `string` | No | The billing address for the order. |
+| `--billing-address.address2` | `string` | No | An additional field for the billing address. |
+| `--billing-address.city` | `string` | No | The city in the billing address. |
+| `--billing-address.company` | `string` | No | The company associated with the billing address. |
+| `--billing-address.country` | `string` | No | The country in the billing address. |
+| `--billing-address.country-code` | `string` | No | The two-letter code for the country in the billing address. |
+| `--billing-address.latitude` | `string` | No | The latitude for the billing address location. |
+| `--billing-address.longitude` | `string` | No | The longitude for the billing address location. |
+| `--billing-address.name` | `string` | No | The name associated with an order's billing address. |
+| `--billing-address.phone` | `string` | No | The phone number for the billing address. |
+| `--billing-address.postal-code` | `string` | No | The postal or zip code in the billing address. |
+| `--billing-address.province` | `string` | No | The state or normalized province in the billing address. |
+| `--billing-address.province-code` | `string` | No | The two-letter code for the province or state in the billing address. |
+| `--campaign-id` | `string` | No | A string that uniquely identifies the campaign associated with an order. |
+| `--cancelled-at-foreign` | `string` | No | The date and time the order was cancelled in ISO 8601 format. Note: passing a value for this parameter will cancel the order being edited. |
+| `--cart-id` | `string` | No | A cart id that the order was placed for. |
+| `--currency-code` | `string` | No | The three-letter ISO 4217 code for the currency that the store accepts. |
+| `--customer` | `object` | No | Information about a specific customer. Orders for existing customers should include only the `id` parameter in the `customer` object body. |
+| `--customer.address` | `object` | No | The customer's address. |
+| `--customer.address.address1` | `string` | No | The mailing address of the customer. |
+| `--customer.address.address2` | `string` | No | An additional field for the customer's mailing address. |
+| `--customer.address.city` | `string` | No | The city the customer is located in. |
+| `--customer.address.country` | `string` | No | The customer's country. |
+| `--customer.address.country-code` | `string` | No | The two-letter code for the customer's country. |
+| `--customer.address.postal-code` | `string` | No | The customer's postal or zip code. |
+| `--customer.address.province` | `string` | No | The customer's state name or normalized province. |
+| `--customer.address.province-code` | `string` | No | The two-letter code for the customer's province or state. |
+| `--customer.company` | `string` | No | The customer's company. |
+| `--customer.first-name` | `string` | No | The customer's first name. |
+| `--customer.id` | `string` | No | A unique identifier for the customer. Limited to 50 characters. |
+| `--customer.last-name` | `string` | No | The customer's last name. |
+| `--customer.opt-in-status` | `boolean` | No | The customer's opt-in status. This value will never overwrite the opt-in status of a pre-existing Mailchimp list member, but will apply to list members that are added through the e-commerce API endpoints. Customers who don't opt in to your Mailchimp list [will be added as `Transactional` members](https://mailchimp.com/developer/marketing/docs/e-commerce/#customers). |
+| `--customer.total-spent` | `string` | No |  |
+| `--discount-total` | `string` | No |  |
+| `--financial-status` | `string` | No | The order status. Use this parameter to trigger [Order Notifications](https://mailchimp.com/developer/marketing/docs/e-commerce/#order-notifications). |
+| `--fulfillment-status` | `string` | No | The fulfillment status for the order. Use this parameter to trigger [Order Notifications](https://mailchimp.com/developer/marketing/docs/e-commerce/#order-notifications). |
+| `--id` | `string` | No | A unique identifier for the order. |
+| `--landing-site` | `string` | No | The URL for the page where the buyer landed when entering the shop. |
+| `--lines` | `object[]` | No | An array of the order's line items. |
+| `--order-total` | `string` | No |  |
+| `--order-url` | `string` | No | The URL for the order. |
+| `--outreach` | `object` | No | The outreach associated with this order. For example, an email campaign or Facebook ad. |
+| `--outreach.id` | `string` | No | A unique identifier for the outreach. Can be an email campaign ID. |
+| `--processed-at-foreign` | `string` | No | The date and time the order was processed in ISO 8601 format. |
+| `--promos` | `object[]` | No | The promo codes applied on the order. Note: Patch will completely replace the value of promos with the new one provided. |
+| `--shipping-address` | `object` | No | The shipping address for the order. |
+| `--shipping-address.address1` | `string` | No | The shipping address for the order. |
+| `--shipping-address.address2` | `string` | No | An additional field for the shipping address. |
+| `--shipping-address.city` | `string` | No | The city in the order's shipping address. |
+| `--shipping-address.company` | `string` | No | The company associated with an order's shipping address. |
+| `--shipping-address.country` | `string` | No | The country in the order's shipping address. |
+| `--shipping-address.country-code` | `string` | No | The two-letter code for the country in the shipping address. |
+| `--shipping-address.latitude` | `string` | No | The latitude for the shipping address location. |
+| `--shipping-address.longitude` | `string` | No | The longitude for the shipping address location. |
+| `--shipping-address.name` | `string` | No | The name associated with an order's shipping address. |
+| `--shipping-address.phone` | `string` | No | The phone number for the order's shipping address |
+| `--shipping-address.postal-code` | `string` | No | The postal or zip code in the order's shipping address. |
+| `--shipping-address.province` | `string` | No | The state or normalized province in the order's shipping address. |
+| `--shipping-address.province-code` | `string` | No | The two-letter code for the province or state the order's shipping address is located in. |
+| `--shipping-total` | `string` | No |  |
+| `--tax-total` | `string` | No |  |
+| `--tracking-carrier` | `string` | No | The tracking carrier associated with the order. |
+| `--tracking-code` | `prec` | No | The Mailchimp tracking code for the order. Uses the 'mc_tc' parameter in E-Commerce tracking URLs. |
+| `--tracking-number` | `string` | No | The tracking number associated with the order. |
+| `--tracking-url` | `string` | No | The tracking URL associated with the order. |
+| `--updated-at-foreign` | `string` | No | The date and time the order was updated in ISO 8601 format. |
 
 #### `mcapi ecommerce update-store-order-line`
 
-Update a specific order line item.
+Update order line item
 
 `PATCH /3.0/ecommerce/stores/{store_id}/orders/{order_id}/lines/{line_id}`
 
@@ -1639,11 +2259,17 @@ Update a specific order line item.
 | `--store-id` | `string` | Yes | The store id. |
 | `--order-id` | `string` | Yes | The id for the order in a store. |
 | `--line-id` | `string` | Yes | The id for the line item of an order. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--discount` | `string` | No |  |
+| `--id` | `string` | No | A unique identifier for the order line item. |
+| `--price` | `string` | No |  |
+| `--product-id` | `string` | No | A unique identifier for the product associated with the order line item. |
+| `--product-variant-id` | `string` | No | A unique identifier for the product variant associated with the order line item. |
+| `--quantity` | `integer` | No | The quantity of an order line item. |
 
 #### `mcapi ecommerce update-store-product`
 
-Update a specific product.
+Update product
 
 `PATCH /3.0/ecommerce/stores/{store_id}/products/{product_id}`
 
@@ -1651,11 +2277,22 @@ Update a specific product.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--product-id` | `string` | Yes | The id for the product of a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--description` | `string` | No | The description of a product. |
+| `--handle` | `string` | No | The handle of a product. |
+| `--id` | `string` | No | A unique identifier for the product. |
+| `--image-url` | `string` | No | The image URL for a product. |
+| `--images` | `object[]` | No | An array of the product's images. |
+| `--published-at-foreign` | `string` | No | The date and time the product was published in ISO 8601 format. |
+| `--title` | `string` | No | The title of a product. |
+| `--type` | `string` | No | The type of product. |
+| `--url` | `string` | No | The URL for a product. |
+| `--variants` | `object[]` | No | An array of the product's variants. At least one variant is required for each product. A variant can use the same `id` and `title` as the parent product. |
+| `--vendor` | `string` | No | The vendor for a product. |
 
 #### `mcapi ecommerce update-store-product-image`
 
-Update a product image.
+Update product image
 
 `PATCH /3.0/ecommerce/stores/{store_id}/products/{product_id}/images/{image_id}`
 
@@ -1664,11 +2301,14 @@ Update a product image.
 | `--store-id` | `string` | Yes | The store id. |
 | `--product-id` | `string` | Yes | The id for the product of a store. |
 | `--image-id` | `string` | Yes | The id for the product image. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--id` | `string` | No | A unique identifier for the product image. |
+| `--url` | `string` | No | The URL for a product image. |
+| `--variant-ids` | `string[]` | No | The list of product variants using the image. |
 
 #### `mcapi ecommerce update-store-product-variant`
 
-Update a product variant.
+Update product variant
 
 `PATCH /3.0/ecommerce/stores/{store_id}/products/{product_id}/variants/{variant_id}`
 
@@ -1677,11 +2317,19 @@ Update a product variant.
 | `--store-id` | `string` | Yes | The store id. |
 | `--product-id` | `string` | Yes | The id for the product of a store. |
 | `--variant-id` | `string` | Yes | The id for the product variant. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--backorders` | `string` | No | The backorders of a product variant. |
+| `--image-url` | `string` | No | The image URL for a product variant. |
+| `--inventory-quantity` | `integer` | No | The inventory quantity of a product variant. |
+| `--price` | `string` | No |  |
+| `--sku` | `string` | No | The stock keeping unit (SKU) of a product variant. |
+| `--title` | `string` | No | The title of a product variant. |
+| `--url` | `string` | No | The URL for a product variant. |
+| `--visibility` | `string` | No | The visibility of a product variant. |
 
 #### `mcapi ecommerce update-store-promo-rule`
 
-Update a promo rule.
+Update promo rule
 
 `PATCH /3.0/ecommerce/stores/{store_id}/promo-rules/{promo_rule_id}`
 
@@ -1689,11 +2337,22 @@ Update a promo rule.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--promo-rule-id` | `string` | Yes | The id for the promo rule of a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--amount` | `string` | No |  |
+| `--created-at-foreign` | `string` | No | The date and time the promotion was created in ISO 8601 format. |
+| `--description` | `string` | No | The description of a promotion restricted to UTF-8 characters with max length 255. |
+| `--enabled` | `boolean` | No | Whether the promo rule is currently enabled. |
+| `--ends-at` | `string` | No |  |
+| `--id` | `string` | No | A unique identifier for the promo rule. If Ecommerce platform does not support promo rule, use promo code id as promo rule id. Restricted to UTF-8 characters with max length 50. |
+| `--starts-at` | `string` | No |  |
+| `--target` | `per_item | total | shipping` | No | The target that the discount applies to. |
+| `--title` | `string` | No | The title that will show up in promotion campaign. Restricted to UTF-8 characters with max length of 100 bytes. |
+| `--type` | `fixed | percentage` | No | Type of discount. For free shipping set type to fixed. |
+| `--updated-at-foreign` | `string` | No | The date and time the promotion was updated in ISO 8601 format. |
 
 #### `mcapi ecommerce update-store-promo-rule-promo-code`
 
-Update a promo code.
+Update promo code
 
 `PATCH /3.0/ecommerce/stores/{store_id}/promo-rules/{promo_rule_id}/promo-codes/{promo_code_id}`
 
@@ -1702,11 +2361,18 @@ Update a promo code.
 | `--store-id` | `string` | Yes | The store id. |
 | `--promo-rule-id` | `string` | Yes | The id for the promo rule of a store. |
 | `--promo-code-id` | `string` | Yes | The id for the promo code of a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--code` | `string` | No | The discount code. Restricted to UTF-8 characters with max length 50. |
+| `--created-at-foreign` | `string` | No | The date and time the promotion was created in ISO 8601 format. |
+| `--enabled` | `boolean` | No | Whether the promo code is currently enabled. |
+| `--id` | `string` | No | A unique identifier for the promo code. Restricted to UTF-8 characters with max length 50. |
+| `--redemption-url` | `string` | No | The url that should be used in the promotion campaign restricted to UTF-8 characters with max length 2000. |
+| `--updated-at-foreign` | `string` | No | The date and time the promotion was updated in ISO 8601 format. |
+| `--usage-count` | `integer` | No | Number of times promo code has been used. |
 
 #### `mcapi ecommerce upsert-store-customer`
 
-Add or update a customer.
+Add or update customer
 
 `PUT /3.0/ecommerce/stores/{store_id}/customers/{customer_id}`
 
@@ -1714,11 +2380,28 @@ Add or update a customer.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--customer-id` | `string` | Yes | The id for the customer of a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--address` | `object` | No | The customer's address. |
+| `--address.address1` | `string` | No | The mailing address of the customer. |
+| `--address.address2` | `string` | No | An additional field for the customer's mailing address. |
+| `--address.city` | `string` | No | The city the customer is located in. |
+| `--address.country` | `string` | No | The customer's country. |
+| `--address.country-code` | `string` | No | The two-letter code for the customer's country. |
+| `--address.postal-code` | `string` | No | The customer's postal or zip code. |
+| `--address.province` | `string` | No | The customer's state name or normalized province. |
+| `--address.province-code` | `string` | No | The two-letter code for the customer's province or state. |
+| `--company` | `string` | No | The customer's company. |
+| `--email-address` | `string` | No | The customer's email address. |
+| `--first-name` | `string` | No | The customer's first name. |
+| `--id` | `string` | No | A unique identifier for the customer. Limited to 50 characters. |
+| `--last-name` | `string` | No | The customer's last name. |
+| `--opt-in-status` | `boolean` | No | The customer's opt-in status. This value will never overwrite the opt-in status of a pre-existing Mailchimp list member, but will apply to list members that are added through the e-commerce API endpoints. Customers who don't opt in to your Mailchimp list [will be added as `Transactional` members](https://mailchimp.com/developer/marketing/docs/e-commerce/#customers). |
+| `--sms-phone-number` | `string` | No | A US phone number for SMS contact. |
+| `--total-spent` | `string` | No |  |
 
 #### `mcapi ecommerce upsert-store-product`
 
-Update a specific product.
+Create or update product
 
 `PUT /3.0/ecommerce/stores/{store_id}/products/{product_id}`
 
@@ -1726,11 +2409,22 @@ Update a specific product.
 |------|------|----------|-------------|
 | `--store-id` | `string` | Yes | The store id. |
 | `--product-id` | `string` | Yes | The id for the product of a store. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--description` | `string` | No | The description of a product. |
+| `--handle` | `string` | No | The handle of a product. |
+| `--id` | `string` | Yes | A unique identifier for the product. |
+| `--image-url` | `string` | No | The image URL for a product. |
+| `--images` | `object[]` | No | An array of the product's images. |
+| `--published-at-foreign` | `string` | No | The date and time the product was published. |
+| `--title` | `string` | No | The title of a product. |
+| `--type` | `string` | No | The type of product. |
+| `--url` | `string` | No | The URL for a product. |
+| `--variants` | `object[]` | No | An array of the product's variants. At least one variant is required for each product. A variant can use the same `id` and `title` as the parent product. |
+| `--vendor` | `string` | No | The vendor for a product. |
 
 #### `mcapi ecommerce upsert-store-product-variant`
 
-Add or update a product variant.
+Add or update product variant
 
 `PUT /3.0/ecommerce/stores/{store_id}/products/{product_id}/variants/{variant_id}`
 
@@ -1739,7 +2433,16 @@ Add or update a product variant.
 | `--store-id` | `string` | Yes | The store id. |
 | `--product-id` | `string` | Yes | The id for the product of a store. |
 | `--variant-id` | `string` | Yes | The id for the product variant. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--backorders` | `string` | No | The backorders of a product variant. |
+| `--id` | `string` | No | A unique identifier for the product variant. |
+| `--image-url` | `string` | No | The image URL for a product variant. |
+| `--inventory-quantity` | `integer` | No | The inventory quantity of a product variant. |
+| `--price` | `string` | No |  |
+| `--sku` | `string` | No | The stock keeping unit (SKU) of a product variant. |
+| `--title` | `string` | No | The title of a product variant. |
+| `--url` | `string` | No | The URL for a product variant. |
+| `--visibility` | `string` | No | The visibility of a product variant. |
 
 ---
 
@@ -1747,7 +2450,7 @@ Add or update a product variant.
 
 #### `mcapi facebook-ads get`
 
-Get details of a Facebook ad.
+Get facebook ad info
 
 `GET /3.0/facebook-ads/{outreach_id}`
 
@@ -1759,7 +2462,7 @@ Get details of a Facebook ad.
 
 #### `mcapi facebook-ads list`
 
-Get list of Facebook ads.
+List facebook ads
 
 `GET /3.0/facebook-ads`
 
@@ -1778,27 +2481,31 @@ Get list of Facebook ads.
 
 #### `mcapi file-manager create-file`
 
-Upload a new image or file to the File Manager.
+Add file
 
 `POST /3.0/file-manager/files`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--file-data` | `string` | Yes | The base64-encoded contents of the file. |
+| `--folder-id` | `integer` | No | The id of the folder. |
+| `--name` | `string` | Yes | The name of the file. |
 
 #### `mcapi file-manager create-folder`
 
-Create a new folder in the File Manager.
+Add folder
 
 `POST /3.0/file-manager/folders`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--name` | `string` | Yes | The name of the folder. |
 
 #### `mcapi file-manager delete-file`
 
-Remove a specific file from the File Manager.
+Delete file
 
 `DELETE /3.0/file-manager/files/{file_id}`
 
@@ -1808,7 +2515,7 @@ Remove a specific file from the File Manager.
 
 #### `mcapi file-manager delete-folder`
 
-Delete a specific folder in the File Manager.
+Delete folder
 
 `DELETE /3.0/file-manager/folders/{folder_id}`
 
@@ -1842,7 +2549,7 @@ Get information about a specific folder in the File Manager.
 
 #### `mcapi file-manager list`
 
-Get information about the file-manager endpoint's resources
+List file manager resources
 
 `GET /3.0/file-manager`
 
@@ -1887,7 +2594,7 @@ Get a list of available images and files stored in this folder.
 
 #### `mcapi file-manager list-folders`
 
-Get a list of all folders in the File Manager.
+List folders
 
 `GET /3.0/file-manager/folders`
 
@@ -1903,25 +2610,28 @@ Get a list of all folders in the File Manager.
 
 #### `mcapi file-manager update-file`
 
-Update a file in the File Manager.
+Update file
 
 `PATCH /3.0/file-manager/files/{file_id}`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--file-id` | `string` | Yes | The unique id for the File Manager file. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--folder-id` | `integer` | No | The id of the folder. Setting `folder_id` to `0` will remove a file from its current folder. |
+| `--name` | `string` | No | The name of the file. |
 
 #### `mcapi file-manager update-folder`
 
-Update a specific File Manager folder.
+Update folder
 
 `PATCH /3.0/file-manager/folders/{folder_id}`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--folder-id` | `string` | Yes | The unique id for the File Manager folder. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--name` | `string` | Yes | The name of the folder. |
 
 ---
 
@@ -1936,7 +2646,17 @@ Create an unpublished and contentless Mailchimp landing page.
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--use-default-list` | `boolean` | No | Will create the Landing Page using the account's Default List instead of requiring a list_id. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--description` | `string` | No | The description of this landing page. |
+| `--list-id` | `string` | No | The list's ID associated with this landing page. |
+| `--name` | `string` | No | The name of this landing page. |
+| `--store-id` | `string` | No | The ID of the store associated with this landing page. |
+| `--template-id` | `integer` | No | The template_id of this landing page. |
+| `--title` | `string` | No | The title of this landing page seen in the browser's title bar. |
+| `--tracking` | `object` | No | The tracking settings applied to this landing page. |
+| `--tracking.enable-restricted-data-processing` | `boolean` | No | Google offers restricted data processing in connection with the California Consumer Privacy Act (CCPA) to restrict how Google uses certain identifiers and other data processed in the provision of its services. You can learn more about Google's restricted data processing within Google Ads [here](https://privacy.google.com/businesses/rdp/). |
+| `--tracking.track-with-mailchimp` | `boolean` | No | Use cookies to track unique visitors and calculate overall conversion rate. Learn more [here](https://mailchimp.com/help/use-track-mailchimp/). |
+| `--type` | `signup | product` | No | The type of template the landing page has. |
 
 #### `mcapi landing-pages create-action-publish`
 
@@ -1960,7 +2680,7 @@ Unpublish a landing page that is in draft or has been published.
 
 #### `mcapi landing-pages delete`
 
-Delete a landing page.
+Delete landing page
 
 `DELETE /3.0/landing-pages/{page_id}`
 
@@ -1970,7 +2690,7 @@ Delete a landing page.
 
 #### `mcapi landing-pages get`
 
-Get information about a specific page.
+Get landing page info
 
 `GET /3.0/landing-pages/{page_id}`
 
@@ -1982,7 +2702,7 @@ Get information about a specific page.
 
 #### `mcapi landing-pages list`
 
-Get all landing pages.
+List landing pages
 
 `GET /3.0/landing-pages`
 
@@ -1996,7 +2716,7 @@ Get all landing pages.
 
 #### `mcapi landing-pages list-content`
 
-Get the the HTML for your landing page.
+Get landing page content
 
 `GET /3.0/landing-pages/{page_id}/content`
 
@@ -2008,14 +2728,22 @@ Get the the HTML for your landing page.
 
 #### `mcapi landing-pages update`
 
-Update a landing page.
+Update landing page
 
 `PATCH /3.0/landing-pages/{page_id}`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--page-id` | `string` | Yes | The unique id for the page. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--description` | `string` | No | The description of this landing page. |
+| `--list-id` | `string` | No | The list's ID associated with this landing page. |
+| `--name` | `string` | No | The name of this landing page. |
+| `--store-id` | `string` | No | The ID of the store associated with this landing page. |
+| `--title` | `string` | No | The title of this landing page seen in the browser's title bar. |
+| `--tracking` | `object` | No | The tracking settings applied to this landing page. |
+| `--tracking.enable-restricted-data-processing` | `boolean` | No | Google offers restricted data processing in connection with the California Consumer Privacy Act (CCPA) to restrict how Google uses certain identifiers and other data processed in the provision of its services. You can learn more about Google's restricted data processing within Google Ads [here](https://privacy.google.com/businesses/rdp/). |
+| `--tracking.track-with-mailchimp` | `boolean` | No | Use cookies to track unique visitors and calculate overall conversion rate. Learn more [here](https://mailchimp.com/help/use-track-mailchimp/). |
 
 ---
 
@@ -2023,7 +2751,7 @@ Update a landing page.
 
 #### `mcapi lists batch-add-or-remove-members`
 
-Batch add/remove list members to static segment
+Batch add or remove members
 
 `POST /3.0/lists/{list_id}/segments/{segment_id}`
 
@@ -2031,11 +2759,13 @@ Batch add/remove list members to static segment
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--segment-id` | `string` | Yes | The unique id for the segment. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--members-to-add` | `string[]` | No | An array of emails to be used for a static segment. Any emails provided that are not present on the list will be ignored. A maximum of 500 members can be sent. |
+| `--members-to-remove` | `string[]` | No | An array of emails to be used for a static segment. Any emails provided that are not present on the list will be ignored. A maximum of 500 members can be sent. |
 
 #### `mcapi lists batch-subscribe-or-unsubscribe`
 
-Batch subscribe or unsubscribe list members.
+Batch subscribe or unsubscribe
 
 `POST /3.0/lists/{list_id}`
 
@@ -2044,32 +2774,60 @@ Batch subscribe or unsubscribe list members.
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--skip-merge-validation` | `boolean` | No | If skip_merge_validation is true, member data will be accepted without merge field values, even if the merge field is usually required. This defaults to false. |
 | `--skip-duplicate-check` | `boolean` | No | If skip_duplicate_check is true, we will ignore duplicates sent in the request when using the batch sub/unsub on the lists endpoint. The status of the first appearance in the request will be saved. This defaults to false. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--members` | `object[]` | Yes | An array of objects, each representing an email address and the subscription status for a specific list. Up to 500 members may be added or updated with each API call. |
+| `--sync-tags` | `boolean` | No | Whether this batch operation will replace all existing tags with tags in request. |
+| `--update-existing` | `boolean` | No | Whether this batch operation will change existing members' subscription status. |
 
 #### `mcapi lists create`
 
-Create a new list in your Mailchimp account.
+Add list
 
 `POST /3.0/lists`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--campaign-defaults` | `object` | No | [Default values for campaigns](https://mailchimp.com/help/edit-your-emails-subject-preview-text-from-name-or-from-email-address/) created for this list. |
+| `--campaign-defaults.from-email` | `string` | Yes | The default from email for campaigns sent to this list. |
+| `--campaign-defaults.from-name` | `string` | Yes | The default from name for campaigns sent to this list. |
+| `--campaign-defaults.language` | `string` | Yes | The default language for this lists's forms. |
+| `--campaign-defaults.subject` | `string` | Yes | The default subject line for campaigns sent to this list. |
+| `--contact` | `object` | No | [Contact information displayed in campaign footers](https://mailchimp.com/help/about-campaign-footers/) to comply with international spam laws. |
+| `--contact.address1` | `string` | Yes | The street address for the list contact. |
+| `--contact.address2` | `string` | No | The street address for the list contact. |
+| `--contact.city` | `string` | Yes | The city for the list contact. |
+| `--contact.company` | `string` | Yes | The company name for the list. |
+| `--contact.country` | `string` | Yes | A two-character ISO3166 country code. Defaults to US if invalid. |
+| `--contact.phone` | `string` | No | The phone number for the list contact. |
+| `--contact.state` | `string` | No | The state for the list contact. |
+| `--contact.zip` | `string` | No | The postal or zip code for the list contact. |
+| `--double-optin` | `boolean` | No | Whether or not to require the subscriber to confirm subscription via email. |
+| `--email-type-option` | `boolean` | Yes | Whether the list supports [multiple formats for emails](https://mailchimp.com/help/audience-settings-and-defaults/). When set to `true`, subscribers can choose whether they want to receive HTML or plain-text emails. When set to `false`, subscribers will receive HTML emails, with a plain-text alternative backup. |
+| `--marketing-permissions` | `boolean` | No | Whether or not the list has marketing permissions (eg. GDPR) enabled. |
+| `--name` | `string` | Yes | The name of the list. |
+| `--notify-on-subscribe` | `string` | No | The email address to send [subscribe notifications](https://mailchimp.com/help/change-subscribe-and-unsubscribe-notifications/) to. |
+| `--notify-on-unsubscribe` | `string` | No | The email address to send [unsubscribe notifications](https://mailchimp.com/help/change-subscribe-and-unsubscribe-notifications/) to. |
+| `--permission-reminder` | `string` | Yes | The [permission reminder](https://mailchimp.com/help/edit-the-permission-reminder/) for the list. |
+| `--use-archive-bar` | `boolean` | No | Whether campaigns for this list use the [Archive Bar](https://mailchimp.com/help/about-email-campaign-archives-and-pages/) in archives by default. |
 
 #### `mcapi lists create-interest-category`
 
-Create a new interest category.
+Add interest category
 
 `POST /3.0/lists/{list_id}/interest-categories`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--display-order` | `integer` | No | The order that the categories are displayed in the list. Lower numbers display first. |
+| `--title` | `string` | Yes | The text description of this category. This field appears on signup forms and is often phrased as a question. |
+| `--type` | `checkboxes | dropdown | radio | hidden` | Yes | Determines how this category’s interests appear on signup forms. |
 
 #### `mcapi lists create-interest-category-interest`
 
-Create a new interest or 'group name' for a specific category.
+Add interest in category
 
 `POST /3.0/lists/{list_id}/interest-categories/{interest_category_id}/interests`
 
@@ -2077,11 +2835,13 @@ Create a new interest or 'group name' for a specific category.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--interest-category-id` | `string` | Yes | The unique ID for the interest category. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--display-order` | `integer` | No | The display order for interests. |
+| `--name` | `string` | Yes | The name of the interest. This can be shown publicly on a subscription form. |
 
 #### `mcapi lists create-list-survey-action-replicate`
 
-Replicate a survey.
+Replicate survey
 
 `POST /3.0/lists/{list_id}/surveys/{survey_id}/actions/replicate`
 
@@ -2089,11 +2849,12 @@ Replicate a survey.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--survey-id` | `string` | Yes | The ID of the survey. |
-| `--json` | `JSON` | No | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--title` | `string` | No | The title for the replicated survey. |
 
 #### `mcapi lists create-member`
 
-Add a new member to the list.
+Add member to list
 
 `POST /3.0/lists/{list_id}/members`
 
@@ -2101,7 +2862,23 @@ Add a new member to the list.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--skip-merge-validation` | `boolean` | No | If skip_merge_validation is true, member data will be accepted without merge field values, even if the merge field is usually required. This defaults to false. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--email-address` | `string` | Yes | Email address for a subscriber. |
+| `--email-type` | `string` | No | Type of email this member asked to get ('html' or 'text'). |
+| `--interests` | `object` | No | The key of this object's properties is the ID of the interest in question. |
+| `--ip-opt` | `string` | No | The IP address the subscriber used to confirm their opt-in status. |
+| `--ip-signup` | `string` | No | IP address the subscriber signed up from. |
+| `--language` | `string` | No | If set/detected, the [subscriber's language](https://mailchimp.com/help/view-and-edit-contact-languages/). |
+| `--location` | `object` | No | Subscriber location information. |
+| `--location.latitude` | `string` | No |  |
+| `--location.longitude` | `string` | No |  |
+| `--marketing-permissions` | `object[]` | No | The marketing permissions for the subscriber. |
+| `--merge-fields` | `object` | No | A dictionary of merge fields where the keys are the merge tags. See the [Merge Fields documentation](https://mailchimp.com/developer/marketing/docs/merge-fields/#structure) for more about the structure. |
+| `--status` | `subscribed | unsubscribed | cleaned | pending | transactional` | Yes | Subscriber's current status. |
+| `--tags` | `string[]` | No | The tags that are associated with a member. |
+| `--timestamp-opt` | `string` | No |  |
+| `--timestamp-signup` | `string` | No |  |
+| `--vip` | `boolean` | No | [VIP status](https://mailchimp.com/help/designate-and-send-to-vip-contacts/) for subscriber. |
 
 #### `mcapi lists create-member-action-delete-permanent`
 
@@ -2116,7 +2893,7 @@ Delete all personally identifiable information related to a list member, and rem
 
 #### `mcapi lists create-member-event`
 
-Add an event for a list member.
+Add event
 
 `POST /3.0/lists/{list_id}/members/{subscriber_hash}/events`
 
@@ -2124,11 +2901,15 @@ Add an event for a list member.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--subscriber-hash` | `string` | Yes | The MD5 hash of the lowercase version of the list member's email address. This endpoint also accepts a list member's email address or contact_id. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--is-syncing` | `boolean` | No | Events created with the is_syncing value set to `true` will not trigger automations. |
+| `--name` | `string` | Yes | The name for this type of event ('purchased', 'visited', etc). Must be 2-30 characters in length |
+| `--occurred-at` | `string (date-time)` | No | The date and time the event occurred in ISO 8601 format. |
+| `--properties` | `object` | No | An optional list of properties |
 
 #### `mcapi lists create-member-note`
 
-Add a new note for a specific subscriber.
+Add member note
 
 `POST /3.0/lists/{list_id}/members/{subscriber_hash}/notes`
 
@@ -2136,7 +2917,8 @@ Add a new note for a specific subscriber.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--subscriber-hash` | `string` | Yes | The MD5 hash of the lowercase version of the list member's email address. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--note` | `string` | Yes | The content of the note. Note length is limited to 1,000 characters. |
 
 #### `mcapi lists create-member-tag`
 
@@ -2148,33 +2930,54 @@ Add or remove tags from a list member. If a tag that does not exist is passed in
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--subscriber-hash` | `string` | Yes | The MD5 hash of the lowercase version of the list member's email address. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--is-syncing` | `boolean` | No | When is_syncing is true, automations based on the tags in the request will not fire |
+| `--tags` | `object[]` | Yes | A list of tags assigned to the list member. |
 
 #### `mcapi lists create-merge-field`
 
-Add a new merge field for a specific audience.
+Add merge field
 
 `POST /3.0/lists/{list_id}/merge-fields`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--default-value` | `string` | No | The default value for the merge field if `null`. |
+| `--display-order` | `integer` | No | The order that the merge field displays on the list signup form. |
+| `--help-text` | `string` | No | Extra text to help the subscriber fill out the form. |
+| `--name` | `string` | Yes | The name of the merge field (audience field). |
+| `--options` | `object` | No | Extra options for some merge field types. |
+| `--options.choices` | `string[]` | No | In a radio or dropdown non-group field, the available options for contacts to pick from. |
+| `--options.date-format` | `string` | No | In a date or birthday field, the format of the date. |
+| `--options.default-country` | `integer` | No | In an address field, the default country code if none supplied. |
+| `--options.phone-format` | `string` | No | In a phone field, the phone number type: US or International. |
+| `--options.size` | `integer` | No | In a text field, the default length of the text field. |
+| `--public` | `boolean` | No | Whether the merge field is displayed on the signup form. |
+| `--required` | `boolean` | No | Whether the merge field is required to import a contact. |
+| `--tag` | `string` | No | The merge tag used for Mailchimp campaigns and [adding contact information](https://mailchimp.com/developer/marketing/docs/merge-fields/#add-merge-data-to-contacts). |
+| `--type` | `text | number | address | phone | date | url | imageurl | radio | dropdown | birthday | zip` | Yes | The [type](https://mailchimp.com/developer/marketing/docs/merge-fields/#structure) for the merge field. |
 
 #### `mcapi lists create-segment`
 
-Create a new segment in a specific list.
+Add segment
 
 `POST /3.0/lists/{list_id}/segments`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--name` | `string` | Yes | The name of the segment. |
+| `--options` | `object` | No | The [conditions of the segment](https://mailchimp.com/help/save-and-manage-segments/). Static and fuzzy segments don't have conditions. |
+| `--options.conditions` | `string[]` | No | Segment match conditions. There are multiple possible types, see the [condition types documentation](https://mailchimp.com/developer/marketing/docs/alternative-schemas/#segment-condition-schemas). |
+| `--options.match` | `any | all` | No | Match type. |
+| `--static-segment` | `string[]` | No | An array of emails to be used for a static segment. Any emails provided that are not present on the list will be ignored. Passing an empty array will create a static segment without any subscribers. This field cannot be provided with the options field. |
 
 #### `mcapi lists create-segment-member`
 
-Add a member to a static segment.
+Add member to segment
 
 `POST /3.0/lists/{list_id}/segments/{segment_id}/members`
 
@@ -2182,40 +2985,73 @@ Add a member to a static segment.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--segment-id` | `string` | Yes | The unique id for the segment. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--email-address` | `string (email)` | Yes | Email address for a subscriber. |
 
 #### `mcapi lists create-signup-form`
 
-Customize a list's default signup form.
+Customize signup form
 
 `POST /3.0/lists/{list_id}/signup-forms`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--contents` | `object[]` | No | The signup form body content. |
+| `--header` | `object` | No | Options for customizing your signup form header. |
+| `--header.image-align` | `none | left | center | right` | No | Image alignment. |
+| `--header.image-alt` | `string` | No | Alt text for the image. |
+| `--header.image-border-color` | `string` | No | Image border color. |
+| `--header.image-border-style` | `none | solid | dotted | dashed | double | groove | outset | inset | ridge` | No | Image border style. |
+| `--header.image-border-width` | `string` | No | Image border width. |
+| `--header.image-height` | `string` | No | Image height, in pixels. |
+| `--header.image-link` | `string` | No | The URL that the header image will link to. |
+| `--header.image-target` | `_blank | null` | No | Image link target. |
+| `--header.image-url` | `string` | No | Header image URL. |
+| `--header.image-width` | `string` | No | Image width, in pixels. |
+| `--header.text` | `string` | No | Header text. |
+| `--styles` | `object[]` | No | An array of objects, each representing an element style for the signup form. |
 
 #### `mcapi lists create-survey`
 
-Create a draft survey for an audience.
+Create survey
 
 `POST /3.0/lists/{list_id}/surveys`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--sections` | `object[]` | No | Initial survey sections. |
+| `--title` | `string` | No | The title of the survey. |
 
 #### `mcapi lists create-webhook`
 
-Create a new webhook for a specific list.
+Add webhook
 
 `POST /3.0/lists/{list_id}/webhooks`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--events` | `object` | No | The events that can trigger the webhook and whether they are enabled. |
+| `--events.campaign` | `boolean` | No | Whether the webhook is triggered when a campaign is sent or cancelled. |
+| `--events.cleaned` | `boolean` | No | Whether the webhook is triggered when a subscriber's email address is cleaned from the list. |
+| `--events.profile` | `boolean` | No | Whether the webhook is triggered when a contact's profile is updated. This includes email subscribers and SMS-only contacts [BETA]. |
+| `--events.sms-campaign` | `boolean` | No | [BETA] Whether the webhook is triggered when an SMS campaign is sent. |
+| `--events.sms-subscribe` | `boolean` | No | [BETA] Whether the webhook is triggered when a contact subscribes to SMS. |
+| `--events.sms-unsubscribe` | `boolean` | No | [BETA] Whether the webhook is triggered when a contact unsubscribes from SMS. |
+| `--events.subscribe` | `boolean` | No | Whether the webhook is triggered when a list subscriber is added. |
+| `--events.unsubscribe` | `boolean` | No | Whether the webhook is triggered when a list member unsubscribes. |
+| `--events.upemail` | `boolean` | No | Whether the webhook is triggered when a subscriber's email address is changed. |
+| `--events.upsms` | `boolean` | No | [BETA] Whether the webhook is triggered when a contact's SMS phone number is updated. |
+| `--sources` | `object` | No | The possible sources of any events that can trigger the webhook and whether they are enabled. |
+| `--sources.admin` | `boolean` | No | Whether the webhook is triggered by admin-initiated actions in the web interface. |
+| `--sources.api` | `boolean` | No | Whether the webhook is triggered by actions initiated via the API. |
+| `--sources.user` | `boolean` | No | Whether the webhook is triggered by subscriber-initiated actions. |
+| `--url` | `string` | No | A valid URL for the Webhook. |
 
 #### `mcapi lists delete`
 
@@ -2229,7 +3065,7 @@ Delete a list from your Mailchimp account. If you delete a list, you'll lose the
 
 #### `mcapi lists delete-interest-category`
 
-Delete a specific interest category.
+Delete interest category
 
 `DELETE /3.0/lists/{list_id}/interest-categories/{interest_category_id}`
 
@@ -2240,7 +3076,7 @@ Delete a specific interest category.
 
 #### `mcapi lists delete-interest-category-interest`
 
-Delete interests or group names in a specific category.
+Delete interest in category
 
 `DELETE /3.0/lists/{list_id}/interest-categories/{interest_category_id}/interests/{interest_id}`
 
@@ -2263,7 +3099,7 @@ Archive a list member. To permanently delete, use the delete-permanent action.
 
 #### `mcapi lists delete-member-note`
 
-Delete a specific note for a specific list member.
+Delete note
 
 `DELETE /3.0/lists/{list_id}/members/{subscriber_hash}/notes/{note_id}`
 
@@ -2275,7 +3111,7 @@ Delete a specific note for a specific list member.
 
 #### `mcapi lists delete-merge-field`
 
-Delete a specific merge field.
+Delete merge field
 
 `DELETE /3.0/lists/{list_id}/merge-fields/{merge_id}`
 
@@ -2286,7 +3122,7 @@ Delete a specific merge field.
 
 #### `mcapi lists delete-segment`
 
-Delete a specific segment in a list.
+Delete segment
 
 `DELETE /3.0/lists/{list_id}/segments/{segment_id}`
 
@@ -2297,7 +3133,7 @@ Delete a specific segment in a list.
 
 #### `mcapi lists delete-segment-member`
 
-Remove a member from the specified static segment.
+Remove list member from segment
 
 `DELETE /3.0/lists/{list_id}/segments/{segment_id}/members/{subscriber_hash}`
 
@@ -2309,7 +3145,7 @@ Remove a member from the specified static segment.
 
 #### `mcapi lists delete-survey`
 
-Delete a survey.
+Delete survey
 
 `DELETE /3.0/lists/{list_id}/surveys/{survey_id}`
 
@@ -2320,7 +3156,7 @@ Delete a survey.
 
 #### `mcapi lists delete-webhook`
 
-Delete a specific webhook in a list.
+Delete webhook
 
 `DELETE /3.0/lists/{list_id}/webhooks/{webhook_id}`
 
@@ -2344,7 +3180,7 @@ Get information about a specific list in your Mailchimp account. Results include
 
 #### `mcapi lists get-abuse-report`
 
-Get details about a specific abuse report.
+Get abuse report
 
 `GET /3.0/lists/{list_id}/abuse-reports/{report_id}`
 
@@ -2372,7 +3208,7 @@ Get a summary of a specific list's growth activity for a specific month and year
 
 #### `mcapi lists get-interest-category`
 
-Get information about a specific interest category.
+Get interest category info
 
 `GET /3.0/lists/{list_id}/interest-categories/{interest_category_id}`
 
@@ -2385,7 +3221,7 @@ Get information about a specific interest category.
 
 #### `mcapi lists get-interest-category-interest`
 
-Get interests or 'group names' for a specific category.
+Get interest in category
 
 `GET /3.0/lists/{list_id}/interest-categories/{interest_category_id}/interests/{interest_id}`
 
@@ -2412,7 +3248,7 @@ Get information about a specific list member, including a currently subscribed, 
 
 #### `mcapi lists get-member-note`
 
-Get a specific note for a specific list member.
+Get member note
 
 `GET /3.0/lists/{list_id}/members/{subscriber_hash}/notes/{note_id}`
 
@@ -2426,7 +3262,7 @@ Get a specific note for a specific list member.
 
 #### `mcapi lists get-merge-field`
 
-Get information about a specific merge field.
+Get merge field
 
 `GET /3.0/lists/{list_id}/merge-fields/{merge_id}`
 
@@ -2439,7 +3275,7 @@ Get information about a specific merge field.
 
 #### `mcapi lists get-segment`
 
-Get information about a specific segment.
+Get segment info
 
 `GET /3.0/lists/{list_id}/segments/{segment_id}`
 
@@ -2455,7 +3291,7 @@ Get information about a specific segment.
 
 #### `mcapi lists get-survey`
 
-Get details about a specific survey.
+Get survey
 
 `GET /3.0/lists/{list_id}/surveys/{survey_id}`
 
@@ -2466,7 +3302,7 @@ Get details about a specific survey.
 
 #### `mcapi lists get-webhook`
 
-Get information about a specific webhook.
+Get webhook info
 
 `GET /3.0/lists/{list_id}/webhooks/{webhook_id}`
 
@@ -2477,7 +3313,7 @@ Get information about a specific webhook.
 
 #### `mcapi lists list`
 
-Get information about all lists in the account.
+Get lists info
 
 `GET /3.0/lists`
 
@@ -2499,7 +3335,7 @@ Get information about all lists in the account.
 
 #### `mcapi lists list-abuse-reports`
 
-Get all abuse reports for a specific list.
+List abuse reports
 
 `GET /3.0/lists/{list_id}/abuse-reports`
 
@@ -2555,7 +3391,7 @@ Get a month-by-month summary of a specific list's growth activity.
 
 #### `mcapi lists list-interest-categories`
 
-Get information about a list's interest categories.
+List interest categories
 
 `GET /3.0/lists/{list_id}/interest-categories`
 
@@ -2572,7 +3408,7 @@ Get information about a list's interest categories.
 
 #### `mcapi lists list-interest-category-interests`
 
-Get a list of this category's interests.
+List interests in category
 
 `GET /3.0/lists/{list_id}/interest-categories/{interest_category_id}/interests`
 
@@ -2629,7 +3465,7 @@ Get a member's activity on a specific list, including opens, clicks, and unsubsc
 
 #### `mcapi lists list-member-events`
 
-Get events for a contact.
+List member events
 
 `GET /3.0/lists/{list_id}/members/{subscriber_hash}/events`
 
@@ -2644,7 +3480,7 @@ Get events for a contact.
 
 #### `mcapi lists list-member-goals`
 
-Get the last 50 Goal events for a member on a specific list.
+List member goal events
 
 `GET /3.0/lists/{list_id}/members/{subscriber_hash}/goals`
 
@@ -2657,7 +3493,7 @@ Get the last 50 Goal events for a member on a specific list.
 
 #### `mcapi lists list-member-notes`
 
-Get recent notes for a specific list member.
+List recent member notes
 
 `GET /3.0/lists/{list_id}/members/{subscriber_hash}/notes`
 
@@ -2674,7 +3510,7 @@ Get recent notes for a specific list member.
 
 #### `mcapi lists list-member-tags`
 
-Get the tags on a list member.
+List member tags
 
 `GET /3.0/lists/{list_id}/members/{subscriber_hash}/tags`
 
@@ -2718,7 +3554,7 @@ Get information about members in a specific Mailchimp list.
 
 #### `mcapi lists list-merge-fields`
 
-Get a list of all merge fields for an audience.
+List merge fields
 
 `GET /3.0/lists/{list_id}/merge-fields`
 
@@ -2734,7 +3570,7 @@ Get a list of all merge fields for an audience.
 
 #### `mcapi lists list-segment-members`
 
-Get information about members in a saved segment.
+List members in segment
 
 `GET /3.0/lists/{list_id}/segments/{segment_id}/members`
 
@@ -2775,7 +3611,7 @@ Get information about all available segments for a specific list.
 
 #### `mcapi lists list-signup-forms`
 
-Get signup forms for a specific list.
+List signup forms
 
 `GET /3.0/lists/{list_id}/signup-forms`
 
@@ -2785,7 +3621,7 @@ Get signup forms for a specific list.
 
 #### `mcapi lists list-surveys`
 
-Get information about all available surveys for a specific list.
+Get information about all surveys for a list
 
 `GET /3.0/lists/{list_id}/surveys`
 
@@ -2816,18 +3652,40 @@ Get information about all webhooks for a specific list.
 
 #### `mcapi lists update`
 
-Update the settings for a specific list.
+Update lists
 
 `PATCH /3.0/lists/{list_id}`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--campaign-defaults` | `object` | No | [Default values for campaigns](https://mailchimp.com/help/edit-your-emails-subject-preview-text-from-name-or-from-email-address/) created for this list. |
+| `--campaign-defaults.from-email` | `string` | No | The default from email for campaigns sent to this list. |
+| `--campaign-defaults.from-name` | `string` | No | The default from name for campaigns sent to this list. |
+| `--campaign-defaults.language` | `string` | No | The default language for this lists's forms. |
+| `--campaign-defaults.subject` | `string` | No | The default subject line for campaigns sent to this list. |
+| `--contact` | `object` | No | [Contact information displayed in campaign footers](https://mailchimp.com/help/about-campaign-footers/) to comply with international spam laws. |
+| `--contact.address1` | `string` | No | The street address for the list contact. |
+| `--contact.address2` | `string` | No | The street address for the list contact. |
+| `--contact.city` | `string` | No | The city for the list contact. |
+| `--contact.company` | `string` | No | The company name for the list. |
+| `--contact.country` | `string` | No | A two-character ISO3166 country code. Defaults to US if invalid. |
+| `--contact.phone` | `string` | No | The phone number for the list contact. |
+| `--contact.state` | `string` | No | The state for the list contact. |
+| `--contact.zip` | `string` | No | The postal or zip code for the list contact. |
+| `--double-optin` | `boolean` | No | Whether or not to require the subscriber to confirm subscription via email. |
+| `--email-type-option` | `boolean` | No | Whether the list supports [multiple formats for emails](https://mailchimp.com/help/audience-settings-and-defaults/). When set to `true`, subscribers can choose whether they want to receive HTML or plain-text emails. When set to `false`, subscribers will receive HTML emails, with a plain-text alternative backup. |
+| `--marketing-permissions` | `boolean` | No | Whether or not the list has marketing permissions (eg. GDPR) enabled. |
+| `--name` | `string` | No | The name of the list. |
+| `--notify-on-subscribe` | `string` | No | The email address to send [subscribe notifications](https://mailchimp.com/help/change-subscribe-and-unsubscribe-notifications/) to. |
+| `--notify-on-unsubscribe` | `string` | No | The email address to send [unsubscribe notifications](https://mailchimp.com/help/change-subscribe-and-unsubscribe-notifications/) to. |
+| `--permission-reminder` | `string` | No | The [permission reminder](https://mailchimp.com/help/edit-the-permission-reminder/) for the list. |
+| `--use-archive-bar` | `boolean` | No | Whether campaigns for this list use the [Archive Bar](https://mailchimp.com/help/about-email-campaign-archives-and-pages/) in archives by default. |
 
 #### `mcapi lists update-interest-category`
 
-Update a specific interest category.
+Update interest category
 
 `PATCH /3.0/lists/{list_id}/interest-categories/{interest_category_id}`
 
@@ -2835,11 +3693,14 @@ Update a specific interest category.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--interest-category-id` | `string` | Yes | The unique ID for the interest category. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--display-order` | `integer` | No | The order that the categories are displayed in the list. Lower numbers display first. |
+| `--title` | `string` | No | The text description of this category. This field appears on signup forms and is often phrased as a question. |
+| `--type` | `checkboxes | dropdown | radio | hidden` | No | Determines how this category’s interests appear on signup forms. |
 
 #### `mcapi lists update-interest-category-interest`
 
-Update interests or 'group names' for a specific category.
+Update interest in category
 
 `PATCH /3.0/lists/{list_id}/interest-categories/{interest_category_id}/interests/{interest_id}`
 
@@ -2848,11 +3709,13 @@ Update interests or 'group names' for a specific category.
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--interest-category-id` | `string` | Yes | The unique ID for the interest category. |
 | `--interest-id` | `string` | Yes | The specific interest or 'group name'. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--display-order` | `integer` | No | The display order for interests. |
+| `--name` | `string` | No | The name of the interest. This can be shown publicly on a subscription form. |
 
 #### `mcapi lists update-member`
 
-Update information for a specific list member.
+Update list member
 
 `PATCH /3.0/lists/{list_id}/members/{subscriber_hash}`
 
@@ -2861,11 +3724,26 @@ Update information for a specific list member.
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--subscriber-hash` | `string` | Yes | The MD5 hash of the lowercase version of the list member's email address. This endpoint also accepts a list member's email address or contact_id. |
 | `--skip-merge-validation` | `boolean` | No | If skip_merge_validation is true, member data will be accepted without merge field values, even if the merge field is usually required. This defaults to false. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--email-address` | `string` | No | Email address for a subscriber. |
+| `--email-type` | `string` | No | Type of email this member asked to get ('html' or 'text'). |
+| `--interests` | `object` | No | The key of this object's properties is the ID of the interest in question. |
+| `--ip-opt` | `string` | No | The IP address the subscriber used to confirm their opt-in status. |
+| `--ip-signup` | `string` | No | IP address the subscriber signed up from. |
+| `--language` | `string` | No | If set/detected, the [subscriber's language](https://mailchimp.com/help/view-and-edit-contact-languages/). |
+| `--location` | `object` | No | Subscriber location information. |
+| `--location.latitude` | `string` | No |  |
+| `--location.longitude` | `string` | No |  |
+| `--marketing-permissions` | `object[]` | No | The marketing permissions for the subscriber. |
+| `--merge-fields` | `object` | No | A dictionary of merge fields where the keys are the merge tags. See the [Merge Fields documentation](https://mailchimp.com/developer/marketing/docs/merge-fields/#structure) for more about the structure. |
+| `--status` | `subscribed | unsubscribed | cleaned | pending | transactional` | No | Subscriber's current status. |
+| `--timestamp-opt` | `string` | No |  |
+| `--timestamp-signup` | `string` | No |  |
+| `--vip` | `boolean` | No | [VIP status](https://mailchimp.com/help/designate-and-send-to-vip-contacts/) for subscriber. |
 
 #### `mcapi lists update-member-note`
 
-Update a specific note for a specific list member.
+Update note
 
 `PATCH /3.0/lists/{list_id}/members/{subscriber_hash}/notes/{note_id}`
 
@@ -2874,11 +3752,12 @@ Update a specific note for a specific list member.
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--subscriber-hash` | `string` | Yes | The MD5 hash of the lowercase version of the list member's email address. This endpoint also accepts a list member's email address or contact_id. |
 | `--note-id` | `string` | Yes | The id for the note. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--note` | `string` | No | The content of the note. Note length is limited to 1,000 characters. |
 
 #### `mcapi lists update-merge-field`
 
-Update a specific merge field.
+Update merge field
 
 `PATCH /3.0/lists/{list_id}/merge-fields/{merge_id}`
 
@@ -2886,11 +3765,23 @@ Update a specific merge field.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--merge-id` | `string` | Yes | The id for the merge field. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--default-value` | `string` | No | The default value for the merge field if `null`. |
+| `--display-order` | `integer` | No | The order that the merge field displays on the list signup form. |
+| `--help-text` | `string` | No | Extra text to help the subscriber fill out the form. |
+| `--name` | `string` | No | The name of the merge field (audience field). |
+| `--options` | `object` | No | Extra options for some merge field types. |
+| `--options.choices` | `string[]` | No | In a radio or dropdown non-group field, the available options for members to pick from. |
+| `--options.date-format` | `string` | No | In a date or birthday field, the format of the date. |
+| `--options.default-country` | `integer` | No | In an address field, the default country code if none supplied. |
+| `--options.phone-format` | `string` | No | In a phone field, the phone number type: US or International. |
+| `--public` | `boolean` | No | Whether the merge field is displayed on the signup form. |
+| `--required` | `boolean` | No | Whether the merge field is required to import a contact. |
+| `--tag` | `string` | No | The merge tag used for Mailchimp campaigns and [adding contact information](https://mailchimp.com/developer/marketing/docs/merge-fields/#add-merge-data-to-contacts). |
 
 #### `mcapi lists update-segment`
 
-Update a specific segment in a list.
+Update segment
 
 `PATCH /3.0/lists/{list_id}/segments/{segment_id}`
 
@@ -2898,7 +3789,12 @@ Update a specific segment in a list.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--segment-id` | `string` | Yes | The unique id for the segment. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--name` | `string` | No | The name of the segment. |
+| `--options` | `object` | No | The [conditions of the segment](https://mailchimp.com/help/save-and-manage-segments/). Static and fuzzy segments don't have conditions. |
+| `--options.conditions` | `string[]` | No | Segment match conditions. There are multiple possible types, see the [condition types documentation](https://mailchimp.com/developer/marketing/docs/alternative-schemas/#segment-condition-schemas). |
+| `--options.match` | `any | all` | No | Match type. |
+| `--static-segment` | `string[]` | No | An array of emails to be used for a static segment. Any emails provided that are not present on the list will be ignored. Passing an empty array for an existing static segment will reset that segment and remove all members. This field cannot be provided with the `options` field. |
 
 #### `mcapi lists update-survey`
 
@@ -2910,11 +3806,14 @@ Update a survey. When sections is provided, send the complete section list in di
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--survey-id` | `string` | Yes | The ID of the survey. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--is-piped-to-inbox` | `boolean` | No | Whether responses are sent to Mailchimp Inbox. |
+| `--sections` | `object[]` | No | The complete survey section list in display order. On update, sections omitted from this array are deleted. Include section id to update an existing section; omit section id to add a new section. |
+| `--title` | `string` | No | The title of the survey. |
 
 #### `mcapi lists update-webhook`
 
-Update the settings for an existing webhook.
+Update webhook
 
 `PATCH /3.0/lists/{list_id}/webhooks/{webhook_id}`
 
@@ -2922,11 +3821,27 @@ Update the settings for an existing webhook.
 |------|------|----------|-------------|
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--webhook-id` | `string` | Yes | The webhook's id. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--events` | `object` | No | The events that can trigger the webhook and whether they are enabled. |
+| `--events.campaign` | `boolean` | No | Whether the webhook is triggered when a campaign is sent or cancelled. |
+| `--events.cleaned` | `boolean` | No | Whether the webhook is triggered when a subscriber's email address is cleaned from the list. |
+| `--events.profile` | `boolean` | No | Whether the webhook is triggered when a contact's profile is updated. This includes email subscribers and SMS-only contacts [BETA]. |
+| `--events.sms-campaign` | `boolean` | No | [BETA] Whether the webhook is triggered when an SMS campaign is sent. |
+| `--events.sms-subscribe` | `boolean` | No | [BETA] Whether the webhook is triggered when a contact subscribes to SMS. |
+| `--events.sms-unsubscribe` | `boolean` | No | [BETA] Whether the webhook is triggered when a contact unsubscribes from SMS. |
+| `--events.subscribe` | `boolean` | No | Whether the webhook is triggered when a list subscriber is added. |
+| `--events.unsubscribe` | `boolean` | No | Whether the webhook is triggered when a list member unsubscribes. |
+| `--events.upemail` | `boolean` | No | Whether the webhook is triggered when a subscriber's email address is changed. |
+| `--events.upsms` | `boolean` | No | [BETA] Whether the webhook is triggered when a contact's SMS phone number is updated. |
+| `--sources` | `object` | No | The possible sources of any events that can trigger the webhook and whether they are enabled. |
+| `--sources.admin` | `boolean` | No | Whether the webhook is triggered by admin-initiated actions in the web interface. |
+| `--sources.api` | `boolean` | No | Whether the webhook is triggered by actions initiated via the API. |
+| `--sources.user` | `boolean` | No | Whether the webhook is triggered by subscriber-initiated actions. |
+| `--url` | `string` | No | A valid URL for the Webhook. |
 
 #### `mcapi lists upsert-member`
 
-Add or update a list member.
+Add or update list member
 
 `PUT /3.0/lists/{list_id}/members/{subscriber_hash}`
 
@@ -2935,7 +3850,33 @@ Add or update a list member.
 | `--list-id` | `string` | Yes | The unique ID for the list. |
 | `--subscriber-hash` | `string` | Yes | The MD5 hash of the lowercase version of the list member's email address. This endpoint also accepts a list member's email address or contact_id. |
 | `--skip-merge-validation` | `boolean` | No | If skip_merge_validation is true, member data will be accepted without merge field values, even if the merge field is usually required. This defaults to false. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--email-address` | `string` | Yes | Email address for a subscriber. This value is required only if the email address is not already present on the list. |
+| `--email-type` | `string` | No | Type of email this member asked to get ('html' or 'text'). |
+| `--interests` | `object` | No | The key of this object's properties is the ID of the interest in question. |
+| `--ip-opt` | `string` | No | The IP address the subscriber used to confirm their opt-in status. |
+| `--ip-signup` | `string` | No | IP address the subscriber signed up from. |
+| `--language` | `string` | No | If set/detected, the [subscriber's language](https://mailchimp.com/help/view-and-edit-contact-languages/). |
+| `--location` | `object` | No | Subscriber location information. |
+| `--location.latitude` | `string` | No |  |
+| `--location.longitude` | `string` | No |  |
+| `--marketing-permissions` | `object[]` | No | The marketing permissions for the subscriber. |
+| `--merge-fields` | `object` | No | A dictionary of merge fields where the keys are the merge tags. See the [Merge Fields documentation](https://mailchimp.com/developer/marketing/docs/merge-fields/#structure) for more about the structure. |
+| `--status` | `subscribed | unsubscribed | cleaned | pending | transactional` | No | Subscriber's current status. |
+| `--status-if-new` | `subscribed | unsubscribed | cleaned | pending | transactional` | No | Subscriber's status. This value is required only if the email address is not already present on the list. |
+| `--tags` | `string[]` | No | The tags that are associated with a member. |
+| `--timestamp-opt` | `string` | No |  |
+| `--timestamp-signup` | `string` | No |  |
+| `--vip` | `boolean` | No | [VIP status](https://mailchimp.com/help/designate-and-send-to-vip-contacts/) for subscriber. |
+
+<!-- fern:cli:start -->
+---
+
+### `mcapi man`
+
+Generate a man page (roff format)
+
+<!-- fern:cli:end -->
 
 ---
 
@@ -2953,7 +3894,7 @@ A health check for the API that won't return any account-specific information.
 
 #### `mcapi reporting get-facebook-ad`
 
-Get report of a Facebook ad.
+Get facebook ad report
 
 `GET /3.0/reporting/facebook-ads/{outreach_id}`
 
@@ -2965,7 +3906,7 @@ Get report of a Facebook ad.
 
 #### `mcapi reporting get-landing-page`
 
-Get report of a landing page.
+Get landing page report
 
 `GET /3.0/reporting/landing-pages/{outreach_id}`
 
@@ -2977,7 +3918,7 @@ Get report of a landing page.
 
 #### `mcapi reporting get-survey`
 
-Get report for a survey.
+Get survey report
 
 `GET /3.0/reporting/surveys/{survey_id}`
 
@@ -2989,7 +3930,7 @@ Get report for a survey.
 
 #### `mcapi reporting get-survey-question`
 
-Get report for a survey question.
+Get survey question report
 
 `GET /3.0/reporting/surveys/{survey_id}/questions/{question_id}`
 
@@ -3002,7 +3943,7 @@ Get report for a survey question.
 
 #### `mcapi reporting get-survey-respons`
 
-Get a single survey response.
+Get survey response
 
 `GET /3.0/reporting/surveys/{survey_id}/responses/{response_id}`
 
@@ -3013,13 +3954,13 @@ Get a single survey response.
 
 #### `mcapi reporting list`
 
-Get information about the reporting endpoint's resources.
+List reporting resources
 
 `GET /3.0/reporting`
 
 #### `mcapi reporting list-facebook-ad-ecommerce-product-activity`
 
-Get breakdown of product activity for an outreach.
+List facebook ecommerce report
 
 `GET /3.0/reporting/facebook-ads/{outreach_id}/ecommerce-product-activity`
 
@@ -3034,7 +3975,7 @@ Get breakdown of product activity for an outreach.
 
 #### `mcapi reporting list-facebook-ads`
 
-Get reports of Facebook ads.
+List facebook ads reports
 
 `GET /3.0/reporting/facebook-ads`
 
@@ -3049,7 +3990,7 @@ Get reports of Facebook ads.
 
 #### `mcapi reporting list-landing-pages`
 
-Get reports of landing pages.
+List landing pages reports
 
 `GET /3.0/reporting/landing-pages`
 
@@ -3062,7 +4003,7 @@ Get reports of landing pages.
 
 #### `mcapi reporting list-survey-question-answers`
 
-Get answers for a survey question.
+List answers for question
 
 `GET /3.0/reporting/surveys/{survey_id}/questions/{question_id}/answers`
 
@@ -3076,7 +4017,7 @@ Get answers for a survey question.
 
 #### `mcapi reporting list-survey-questions`
 
-Get reports for survey questions.
+List survey question reports
 
 `GET /3.0/reporting/surveys/{survey_id}/questions`
 
@@ -3088,7 +4029,7 @@ Get reports for survey questions.
 
 #### `mcapi reporting list-survey-responses`
 
-Get responses to a survey.
+List survey responses
 
 `GET /3.0/reporting/surveys/{survey_id}/responses`
 
@@ -3103,7 +4044,7 @@ Get responses to a survey.
 
 #### `mcapi reporting list-surveys`
 
-Get reports for surveys.
+List survey reports
 
 `GET /3.0/reporting/surveys`
 
@@ -3120,7 +4061,7 @@ Get reports for surveys.
 
 #### `mcapi reports get`
 
-Get report details for a specific sent campaign.
+Get campaign report
 
 `GET /3.0/reports/{campaign_id}`
 
@@ -3145,7 +4086,7 @@ Get information about a specific abuse report for a campaign.
 
 #### `mcapi reports get-click-detail`
 
-Get click details for a specific link in a campaign.
+Get campaign link details
 
 `GET /3.0/reports/{campaign_id}/click-details/{link_id}`
 
@@ -3188,7 +4129,7 @@ Get a specific list member's activity in a campaign including opens, clicks, and
 
 #### `mcapi reports get-open-detail`
 
-Get information about a specific subscriber who opened a campaign.
+Get opened campaign subscriber
 
 `GET /3.0/reports/{campaign_id}/open-details/{subscriber_hash}`
 
@@ -3202,7 +4143,7 @@ Get information about a specific subscriber who opened a campaign.
 
 #### `mcapi reports get-sent-to`
 
-Get information about a specific campaign recipient.
+Get campaign recipient info
 
 `GET /3.0/reports/{campaign_id}/sent-to/{subscriber_hash}`
 
@@ -3228,7 +4169,7 @@ Get information about a specific list member who unsubscribed from a campaign.
 
 #### `mcapi reports list`
 
-Get campaign reports.
+List campaign reports
 
 `GET /3.0/reports`
 
@@ -3244,7 +4185,7 @@ Get campaign reports.
 
 #### `mcapi reports list-abuse-reports`
 
-Get a list of abuse complaints for a specific campaign.
+List abuse reports
 
 `GET /3.0/reports/{campaign_id}/abuse-reports`
 
@@ -3300,7 +4241,7 @@ Get information about clicks on specific links in your Mailchimp campaigns.
 
 #### `mcapi reports list-domain-performance`
 
-Get statistics for the top-performing email domains in a campaign.
+List domain performance stats
 
 `GET /3.0/reports/{campaign_id}/domain-performance`
 
@@ -3312,7 +4253,7 @@ Get statistics for the top-performing email domains in a campaign.
 
 #### `mcapi reports list-ecommerce-product-activity`
 
-Get breakdown of product activity for a campaign
+List campaign product activity
 
 `GET /3.0/reports/{campaign_id}/ecommerce-product-activity`
 
@@ -3355,7 +4296,7 @@ Get a list of member's subscriber activity in a specific campaign.
 
 #### `mcapi reports list-locations`
 
-Get top open locations for a specific campaign.
+List top open activities
 
 `GET /3.0/reports/{campaign_id}/locations`
 
@@ -3387,7 +4328,7 @@ Get detailed information about any campaign emails that were opened by a list me
 
 #### `mcapi reports list-sent-to`
 
-Get information about campaign recipients.
+List campaign recipients
 
 `GET /3.0/reports/{campaign_id}/sent-to`
 
@@ -3431,7 +4372,7 @@ Get information about members who have unsubscribed from a specific campaign.
 
 #### `mcapi root list`
 
-Get links to all other resources available in the API.
+List API root resources
 
 `GET /3.0/`
 
@@ -3446,7 +4387,7 @@ Get links to all other resources available in the API.
 
 #### `mcapi search-campaigns list`
 
-Search all campaigns for the specified query terms.
+Search campaigns
 
 `GET /3.0/search-campaigns`
 
@@ -3475,21 +4416,179 @@ Search for list members. This search can be restricted to a specific list, or ca
 
 ---
 
+### `mcapi segments`
+
+#### `mcapi segments create-segment`
+
+Create an advanced segment from a segment definition. The account's plan must include advanced segmentation. If it does not, the API returns a 403 error.
+
+`POST /3.0/segments`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--definition` | `object` | No | A node in a segment definition. A node is a group or a condition. A group contains the `match` property and combines the nodes in its `conditions` array. A condition contains the `field` property and tests one contact attribute. A node cannot contain both `match` and `field`. The root node of a definition is always a group. In a request, the root group must contain `match` and `conditions`. This schema shows the properties of both node types together. Limits: A definition can contain a maximum of 100 conditions, including the conditions in `filters`. A definition can contain a maximum of 2 levels of groups. The root group is level 1. The Mailchimp segment builder uses the same group limit. If a definition is more than a limit, the API returns a 400 error. In this API version, Mailchimp does not change or remove existing fields, but Mailchimp can add new fields. Make sure that your client ignores fields that it does not know. |
+| `--definition.conditions` | `object[]` | Yes | Only for groups. The nodes in the group. Each item is a condition or a group, and one array can contain both. Each item has the same properties as this node. A definition can contain a maximum of 100 conditions, including the conditions in `filters`. A definition can contain a maximum of 2 levels of groups. The root group is level 1. |
+| `--definition.contacts` | `object` | No | The contacts that the segment can include, by channel and subscription status. Use this object only in the root group. If you do not include it, the segment can include all contacts on all channels: email, SMS, and WhatsApp. In a request, one entry can select more than one subscription status. For example, `{"sendable": false}` selects all statuses that cannot receive marketing on that channel. In a response, each entry selects exactly one subscription status. If you send a response object in a request, it selects the same contacts. |
+| `--definition.contacts.email` | `object` | No |  |
+| `--definition.contacts.sms` | `object` | No |  |
+| `--definition.contacts.whatsapp` | `object` | No |  |
+| `--definition.extra` | `string` | No | Only for conditions. More data for some conditions (a string or an array). Its meaning changes with the field. |
+| `--definition.field` | `string` | No | Only for conditions. The contact attribute that the condition tests. The `field` property identifies a node as a condition. Each field has its own operators, values, and filters. Contact data: `merge0` (email address), `merge<N>` (merge field by `merge_id`; its operators change with its type), `language`, `gmonkey` (VIP), `rating` (1-5), `timestamp_opt` (subscription date), `info_changed`, `metadata_created` (date the contact was added), `original_signup_source`, `static_segment` (tags, by tag ID), `interests-<N>` (groups; beta), `list_email_status`, `marketing_preference` (beta), `age_gating`, `ipgeo` (predicted location; uses `location`). Messages: `email_campaign_activity` (sent, opened, clicked, bounced; filter by campaign `web_id` and time period), `email_marketing_engagement`, `sms_campaign_activity`, `sms_bounce_reason`, `sms_contact_status`, `sms_timestamp_opt`, `sms_country_code`, `whatsapp_campaign_interaction`, `whatsapp_contact_status`, `whatsapp_timestamp_opt`. E-commerce (connected store): `ecomm` (purchases; filter by date, campaign, store, product, variant, vendor, collection, total, and count), `total_spent`, `spent_avg`, `orders_count`, `ecomm_page_viewed`, `ecomm_product_viewed`, `ecomm_collection_viewed`, `ecomm_search_submitted`, `ecomm_product_added_to_cart`, `ecomm_checkout_started`, `ecomm_review_submitted`, `ecomm_back_in_stock_request`. Predictions and integrations: `predicted_clv`, `likelihood_to_purchase` (0-1000), `time_to_next_purchase`, `ecomm_churn_risk`, `clv_lifetime_value` and `clv_lifecycle` (earlier customer lifetime value fields), `age_range`, `gender`, `lead_ad`, `booking_activity`, `qbo_invoice_activity`, `qbo_sales_receipt_activity`. Events: `contact_event` (events from the Events API; filter by name, time period, and property), `custom_event_<namespace>_<event>` (with `namespace`, `event_name`, and typed `custom_event_property_*` filters). To count how many times an event occurred, use the `number_events` filter. |
+| `--definition.filters` | `object[]` | No | Only for conditions. Filters that limit what the condition selects, for example the campaign and time period filters of `email_campaign_activity`. A filter can contain more filters. A filter cannot contain a group. Each filter has the same properties as a condition. |
+| `--definition.location` | `object` | No | The geographic limits of a predicted location (`ipgeo`) condition. |
+| `--definition.location.city` | `string` | No |  |
+| `--definition.location.country-code` | `string` | No | The two-letter country code. |
+| `--definition.location.lat` | `number` | No |  |
+| `--definition.location.lng` | `number` | No |  |
+| `--definition.location.region` | `string` | No |  |
+| `--definition.match` | `all | any` | Yes | Only for groups. How the group combines its nodes. `all` selects contacts that agree with all nodes. `any` selects contacts that agree with one or more nodes. The `match` property identifies a node as a group. |
+| `--definition.op` | `string` | No | Only for conditions. The comparison that the condition uses. Each condition and each filter must have an operator. Each field has its own operators, for example `is`, `contains`, `greater`, or `date_within`. On some fields, the operator `any` applies no limit. |
+| `--definition.schema-version` | `integer` | No | Reserved for later versions of this format. Use it only in the root group. The API accepts all values. Responses always show the current version, 2. |
+| `--definition.value` | `string` | No | Only for conditions. The value that the condition compares with. Its type (string, number, boolean, or array) changes with the field and the operator. For a campaign, use its `web_id` from `/campaigns`. For a tag, use its integer tag ID. Interest groups, marketing permissions, and e-commerce stores use Mailchimp's own ID values (beta). To get one of these IDs, make a segment in Mailchimp. Then read the segment through this API and copy the ID. |
+| `--definition.value-op` | `and | or` | No | Only for conditions. How the condition combines the items in `value`, for merge field conditions that accept more than one value. `or` selects contacts that agree with one or more items. `and` selects contacts that agree with all items. |
+| `--list-id` | `string` | Yes | The unique ID of the list that contains the segment. |
+| `--name` | `string` | Yes | The name of the segment. |
+
+#### `mcapi segments create-segment-snapshot`
+
+Start a snapshot of the members of a segment. The API makes the snapshot in the background. Use Get Segment Snapshot to see its status. To snapshot an advanced segment, the account's plan must include advanced segmentation. If it does not, the API returns a 403 error. Other types of segment do not need advanced segmentation.
+
+`POST /3.0/segments/{segment_id}/snapshots`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--segment-id` | `string` | Yes | The unique id for the segment. |
+
+#### `mcapi segments delete-segment`
+
+Delete an advanced segment. You cannot delete a read-only segment.
+
+`DELETE /3.0/segments/{segment_id}`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--segment-id` | `string` | Yes | The unique id for the segment. |
+
+#### `mcapi segments get-segment`
+
+Get the metadata of a segment. If the segment is not read-only, the response also contains its definition. Read-only segments do not have a definition.
+
+`GET /3.0/segments/{segment_id}`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--fields` | `string[]` | No | A comma-separated list of fields to return. Reference parameters of sub-objects with dot notation. |
+| `--exclude-fields` | `string[]` | No | A comma-separated list of fields to exclude. Reference parameters of sub-objects with dot notation. |
+| `--segment-id` | `string` | Yes | The unique id for the segment. |
+
+#### `mcapi segments get-segment-count`
+
+Get the current number of members in a segment. If there is no recent count, the API calculates a new count. The request waits until the count is complete.
+
+`GET /3.0/segments/{segment_id}/count`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--segment-id` | `string` | Yes | The unique id for the segment. |
+
+#### `mcapi segments get-segment-list`
+
+Get the segments of a list. The response contains only metadata. It includes advanced segments and read-only segments that other Mailchimp tools made, for example Google Analytics segments and segments from the AI segment builder. The `read_only` property of each segment shows if you can update it.
+
+`GET /3.0/segments`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--fields` | `string[]` | No | A comma-separated list of fields to return. Reference parameters of sub-objects with dot notation. |
+| `--exclude-fields` | `string[]` | No | A comma-separated list of fields to exclude. Reference parameters of sub-objects with dot notation. |
+| `--count` | `integer` | No | The number of segments to return. The default is 10. Use a whole number from 1 to 1000. If you use a different value, the API returns a 400 error. The API does not change the value. |
+| `--cursor` | `string` | No | To get the next page of segments, set `cursor` to the `next_cursor` value from the previous response. Do not make or change a cursor value. If you do, pagination can stop without notice. To get the first page, do not include `cursor`. If a response does not contain `next_cursor`, there are no more pages. If segments are created or deleted while you get the pages, the response can skip or repeat a segment. |
+| `--list-id` | `string` | Yes | The unique ID of the list to get segments from. |
+| `--sort-field` | `created_at | name` | No | The field to sort the segments by. |
+| `--sort-dir` | `ASC | DESC` | No | The sort direction. The default is DESC. Use ASC or DESC. The value is not case-sensitive. If you use a different value, the API returns a 400 error. |
+
+#### `mcapi segments get-segment-snapshot`
+
+Get Segment Snapshot
+
+`GET /3.0/segments/{segment_id}/snapshots/{snapshot_id}`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--segment-id` | `string` | Yes | The unique id for the segment. |
+| `--snapshot-id` | `string` | Yes | The unique id for the snapshot. |
+
+#### `mcapi segments get-segment-snapshot-contact-id-list`
+
+Get the contact IDs of the members in a segment snapshot, one page at a time.
+
+`GET /3.0/segments/{segment_id}/snapshots/{snapshot_id}/members`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--fields` | `string[]` | No | A comma-separated list of fields to return. Reference parameters of sub-objects with dot notation. |
+| `--exclude-fields` | `string[]` | No | A comma-separated list of fields to exclude. Reference parameters of sub-objects with dot notation. |
+| `--count` | `integer` | No | The number of records to return. Default value is 10. Maximum value is 1000 |
+| `--limit` | `integer` | No | The number of members to return in one page. The default is 1000. The maximum is 100000. |
+| `--cursor` | `string` | No | Paginate through a collection of records by setting the `cursor` parameter to a `next_cursor` attribute returned by a previous request. Default value fetches the first "page" of results. |
+| `--segment-id` | `string` | Yes | The unique id for the segment. |
+| `--snapshot-id` | `string` | Yes | The unique id for the snapshot. |
+
+#### `mcapi segments update-segment`
+
+Update the name, the definition, or both of an advanced segment. You cannot update a read-only segment. The account's plan must include advanced segmentation. If it does not, the API returns a 403 error. You cannot change `list_id` or `read_only`. If a request includes one of them, the API returns a 400 error.
+
+`PATCH /3.0/segments/{segment_id}`
+
+| Flag | Type | Required | Description |
+|------|------|----------|-------------|
+| `--segment-id` | `string` | Yes | The unique id for the segment. |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--definition` | `object` | No | A node in a segment definition. A node is a group or a condition. A group contains the `match` property and combines the nodes in its `conditions` array. A condition contains the `field` property and tests one contact attribute. A node cannot contain both `match` and `field`. The root node of a definition is always a group. In a request, the root group must contain `match` and `conditions`. This schema shows the properties of both node types together. Limits: A definition can contain a maximum of 100 conditions, including the conditions in `filters`. A definition can contain a maximum of 2 levels of groups. The root group is level 1. The Mailchimp segment builder uses the same group limit. If a definition is more than a limit, the API returns a 400 error. In this API version, Mailchimp does not change or remove existing fields, but Mailchimp can add new fields. Make sure that your client ignores fields that it does not know. |
+| `--definition.conditions` | `object[]` | No | Only for groups. The nodes in the group. Each item is a condition or a group, and one array can contain both. Each item has the same properties as this node. A definition can contain a maximum of 100 conditions, including the conditions in `filters`. A definition can contain a maximum of 2 levels of groups. The root group is level 1. |
+| `--definition.contacts` | `object` | No | The contacts that the segment can include, by channel and subscription status. Use this object only in the root group. If you do not include it, the segment can include all contacts on all channels: email, SMS, and WhatsApp. In a request, one entry can select more than one subscription status. For example, `{"sendable": false}` selects all statuses that cannot receive marketing on that channel. In a response, each entry selects exactly one subscription status. If you send a response object in a request, it selects the same contacts. |
+| `--definition.contacts.email` | `object` | No |  |
+| `--definition.contacts.sms` | `object` | No |  |
+| `--definition.contacts.whatsapp` | `object` | No |  |
+| `--definition.extra` | `string` | No | Only for conditions. More data for some conditions (a string or an array). Its meaning changes with the field. |
+| `--definition.field` | `string` | No | Only for conditions. The contact attribute that the condition tests. The `field` property identifies a node as a condition. Each field has its own operators, values, and filters. Contact data: `merge0` (email address), `merge<N>` (merge field by `merge_id`; its operators change with its type), `language`, `gmonkey` (VIP), `rating` (1-5), `timestamp_opt` (subscription date), `info_changed`, `metadata_created` (date the contact was added), `original_signup_source`, `static_segment` (tags, by tag ID), `interests-<N>` (groups; beta), `list_email_status`, `marketing_preference` (beta), `age_gating`, `ipgeo` (predicted location; uses `location`). Messages: `email_campaign_activity` (sent, opened, clicked, bounced; filter by campaign `web_id` and time period), `email_marketing_engagement`, `sms_campaign_activity`, `sms_bounce_reason`, `sms_contact_status`, `sms_timestamp_opt`, `sms_country_code`, `whatsapp_campaign_interaction`, `whatsapp_contact_status`, `whatsapp_timestamp_opt`. E-commerce (connected store): `ecomm` (purchases; filter by date, campaign, store, product, variant, vendor, collection, total, and count), `total_spent`, `spent_avg`, `orders_count`, `ecomm_page_viewed`, `ecomm_product_viewed`, `ecomm_collection_viewed`, `ecomm_search_submitted`, `ecomm_product_added_to_cart`, `ecomm_checkout_started`, `ecomm_review_submitted`, `ecomm_back_in_stock_request`. Predictions and integrations: `predicted_clv`, `likelihood_to_purchase` (0-1000), `time_to_next_purchase`, `ecomm_churn_risk`, `clv_lifetime_value` and `clv_lifecycle` (earlier customer lifetime value fields), `age_range`, `gender`, `lead_ad`, `booking_activity`, `qbo_invoice_activity`, `qbo_sales_receipt_activity`. Events: `contact_event` (events from the Events API; filter by name, time period, and property), `custom_event_<namespace>_<event>` (with `namespace`, `event_name`, and typed `custom_event_property_*` filters). To count how many times an event occurred, use the `number_events` filter. |
+| `--definition.filters` | `object[]` | No | Only for conditions. Filters that limit what the condition selects, for example the campaign and time period filters of `email_campaign_activity`. A filter can contain more filters. A filter cannot contain a group. Each filter has the same properties as a condition. |
+| `--definition.location` | `object` | No | The geographic limits of a predicted location (`ipgeo`) condition. |
+| `--definition.location.city` | `string` | No |  |
+| `--definition.location.country-code` | `string` | No | The two-letter country code. |
+| `--definition.location.lat` | `number` | No |  |
+| `--definition.location.lng` | `number` | No |  |
+| `--definition.location.region` | `string` | No |  |
+| `--definition.match` | `all | any` | No | Only for groups. How the group combines its nodes. `all` selects contacts that agree with all nodes. `any` selects contacts that agree with one or more nodes. The `match` property identifies a node as a group. |
+| `--definition.op` | `string` | No | Only for conditions. The comparison that the condition uses. Each condition and each filter must have an operator. Each field has its own operators, for example `is`, `contains`, `greater`, or `date_within`. On some fields, the operator `any` applies no limit. |
+| `--definition.schema-version` | `integer` | No | Reserved for later versions of this format. Use it only in the root group. The API accepts all values. Responses always show the current version, 2. |
+| `--definition.value` | `string` | No | Only for conditions. The value that the condition compares with. Its type (string, number, boolean, or array) changes with the field and the operator. For a campaign, use its `web_id` from `/campaigns`. For a tag, use its integer tag ID. Interest groups, marketing permissions, and e-commerce stores use Mailchimp's own ID values (beta). To get one of these IDs, make a segment in Mailchimp. Then read the segment through this API and copy the ID. |
+| `--definition.value-op` | `and | or` | No | Only for conditions. How the condition combines the items in `value`, for merge field conditions that accept more than one value. `or` selects contacts that agree with one or more items. `and` selects contacts that agree with all items. |
+| `--name` | `string` | No | The name of the segment. |
+
+---
+
 ### `mcapi sms-campaigns`
 
 #### `mcapi sms-campaigns create`
 
-Create a new SMS campaign.
+Add SMS campaign
 
 `POST /3.0/sms-campaigns`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--excluded-segments` | `integer[]` | No | The segment IDs to exclude from this campaign. |
+| `--folder-id` | `string` | No | The ID of the folder to place this campaign in. |
+| `--list-id` | `integer` | Yes | The numeric ID of the list to send the campaign to. |
+| `--name` | `string` | Yes | The name of the campaign. |
+| `--segments` | `integer[]` | No | The segment IDs to target for this campaign. |
 
 #### `mcapi sms-campaigns create-action-cancel-send`
 
-Cancel a scheduled or sending SMS campaign.
+Cancel SMS campaign send
 
 `POST /3.0/sms-campaigns/{sms_campaign_id}/actions/cancel-send`
 
@@ -3499,18 +4598,19 @@ Cancel a scheduled or sending SMS campaign.
 
 #### `mcapi sms-campaigns create-action-schedule`
 
-Schedule an SMS campaign for delivery.
+Schedule SMS campaign
 
 `POST /3.0/sms-campaigns/{sms_campaign_id}/actions/schedule`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--sms-campaign-id` | `string` | Yes | The unique id for the SMS campaign. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--schedule-time` | `string (date-time)` | Yes | The UTC date and time to schedule the campaign. |
 
 #### `mcapi sms-campaigns create-action-send`
 
-Send an SMS campaign.
+Send SMS campaign
 
 `POST /3.0/sms-campaigns/{sms_campaign_id}/actions/send`
 
@@ -3520,7 +4620,7 @@ Send an SMS campaign.
 
 #### `mcapi sms-campaigns delete`
 
-Remove a campaign from your Mailchimp account.
+Delete SMS campaign
 
 `DELETE /3.0/sms-campaigns/{sms_campaign_id}`
 
@@ -3530,7 +4630,7 @@ Remove a campaign from your Mailchimp account.
 
 #### `mcapi sms-campaigns get`
 
-Get the details for a single SMS campaign.
+Get SMS campaign info
 
 `GET /3.0/sms-campaigns/{sms_campaign_id}`
 
@@ -3542,7 +4642,7 @@ Get the details for a single SMS campaign.
 
 #### `mcapi sms-campaigns get-content`
 
-Get the content for an SMS campaign.
+Get SMS campaign content
 
 `GET /3.0/sms-campaigns/{sms_campaign_id}/content`
 
@@ -3554,7 +4654,7 @@ Get the content for an SMS campaign.
 
 #### `mcapi sms-campaigns list`
 
-Get all SMS campaigns in an account.
+List SMS campaigns
 
 `GET /3.0/sms-campaigns`
 
@@ -3567,25 +4667,31 @@ Get all SMS campaigns in an account.
 
 #### `mcapi sms-campaigns update`
 
-Update an SMS campaign.
+Update an SMS campaign
 
 `PATCH /3.0/sms-campaigns/{sms_campaign_id}`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--sms-campaign-id` | `string` | Yes | The unique id for the SMS campaign. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--excluded-segments` | `integer[]` | No | The segment IDs to exclude from this campaign. |
+| `--folder-id` | `string` | No | The ID of the folder to place this campaign in. |
+| `--name` | `string` | No | The name of the campaign. |
+| `--segments` | `integer[]` | No | The segment IDs to target for this campaign. |
 
 #### `mcapi sms-campaigns upsert-content`
 
-Set the content for an SMS campaign.
+Set SMS campaign content
 
 `PUT /3.0/sms-campaigns/{sms_campaign_id}/content`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--sms-campaign-id` | `string` | Yes | The unique id for the SMS campaign. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--media` | `object[]` | No | Attached images or files. Limited to one item. Omitting this field or sending an empty array removes any existing media; to keep the current media while updating other fields, re-send the media array. |
+| `--message-body` | `string` | Yes | The SMS message body. |
 
 ---
 
@@ -3615,7 +4721,7 @@ Publish a survey that is in draft, unpublished, or has been previously published
 
 #### `mcapi surveys create-list-survey-action-unpublish`
 
-Unpublish a survey that has been published.
+Unpublish a Survey
 
 `POST /3.0/lists/{list_id}/surveys/{survey_id}/actions/unpublish`
 
@@ -3630,13 +4736,14 @@ Unpublish a survey that has been published.
 
 #### `mcapi template-folders create`
 
-Create a new template folder.
+Add template folder
 
 `POST /3.0/template-folders`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--name` | `string` | Yes | The name of the folder. |
 
 #### `mcapi template-folders delete`
 
@@ -3662,7 +4769,7 @@ Get information about a specific folder used to organize templates.
 
 #### `mcapi template-folders list`
 
-Get all folders used to organize templates.
+List template folders
 
 `GET /3.0/template-folders`
 
@@ -3675,14 +4782,15 @@ Get all folders used to organize templates.
 
 #### `mcapi template-folders update`
 
-Update a specific folder used to organize templates.
+Update template folder
 
 `PATCH /3.0/template-folders/{folder_id}`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--folder-id` | `string` | Yes | The unique id for the template folder. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--name` | `string` | Yes | The name of the folder. |
 
 ---
 
@@ -3696,11 +4804,14 @@ Create a new template for the account. Only Classic templates are supported.
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--folder-id` | `string` | No | The id of the folder the template is currently in. |
+| `--html` | `string` | Yes | The raw HTML for the template. We  support the Mailchimp [Template Language](https://mailchimp.com/help/getting-started-with-mailchimps-template-language/) in any HTML code passed via the API. |
+| `--name` | `string` | Yes | The name of the template. |
 
 #### `mcapi templates delete`
 
-Delete a specific template.
+Delete template
 
 `DELETE /3.0/templates/{template_id}`
 
@@ -3710,7 +4821,7 @@ Delete a specific template.
 
 #### `mcapi templates get`
 
-Get information about a specific template.
+Get template info
 
 `GET /3.0/templates/{template_id}`
 
@@ -3722,7 +4833,7 @@ Get information about a specific template.
 
 #### `mcapi templates list`
 
-Get a list of an account's available templates.
+List templates
 
 `GET /3.0/templates`
 
@@ -3763,7 +4874,10 @@ Update the name, HTML, or `folder_id` of an existing template.
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--template-id` | `string` | Yes | The unique id for the template. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--folder-id` | `string` | No | The id of the folder the template is currently in. |
+| `--html` | `string` | No | The raw HTML for the template. We  support the Mailchimp [Template Language](https://mailchimp.com/help/getting-started-with-mailchimps-template-language/) in any HTML code passed via the API. |
+| `--name` | `string` | No | The name of the template. |
 
 ---
 
@@ -3771,28 +4885,30 @@ Update the name, HTML, or `folder_id` of an existing template.
 
 #### `mcapi verified-domains create`
 
-Add a domain to the account.
+Add domain to account
 
 `POST /3.0/verified-domains`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--verification-email` | `string` | Yes | The e-mail address at the domain you want to verify. This will receive a two-factor challenge to be used in the verify action. |
 
 #### `mcapi verified-domains create-action-verify`
 
-Verify a domain for sending.
+Verify domain
 
 `POST /3.0/verified-domains/{domain_name}/actions/verify`
 
 | Flag | Type | Required | Description |
 |------|------|----------|-------------|
 | `--domain-name` | `string` | Yes | The domain name. |
-| `--json` | `JSON` | Yes | Request body as JSON (or use individual body-field flags) |
+| `--json` | `JSON|-` | No | Request body as JSON (or `-` to read from stdin) |
+| `--code` | `string` | Yes | The code that was sent to the email address provided when adding a new domain to verify. |
 
 #### `mcapi verified-domains delete`
 
-Delete a verified domain from the account.
+Delete domain
 
 `DELETE /3.0/verified-domains/{domain_name}`
 
@@ -3802,7 +4918,7 @@ Delete a verified domain from the account.
 
 #### `mcapi verified-domains get`
 
-Get the details for a single domain on the account.
+Get domain info
 
 `GET /3.0/verified-domains/{domain_name}`
 
@@ -3812,7 +4928,7 @@ Get the details for a single domain on the account.
 
 #### `mcapi verified-domains list`
 
-Get all of the sending domains on the account.
+List sending domains
 
 `GET /3.0/verified-domains`
 
@@ -3825,14 +4941,27 @@ These flags are available on every command:
 | Flag | Description |
 |------|-------------|
 | `--dry-run` | Print the HTTP request without sending it |
-| `--json <JSON\|->` | Supply the request body as JSON (or `-` for stdin) |
 | `--params <JSON>` | Merge extra parameters as JSON |
 | `--format <json\|table\|yaml\|csv>` | Output format (default: `json`) |
 | `--output <PATH>` | Write binary responses to a file |
 | `--base-url <URL>` | Override the API base URL |
-| `--page-all` | Auto-paginate and stream all results |
-| `--page-limit <N>` | Max pages to fetch (default: `10`) |
+| `--no-extract` | Print the full response body instead of only the part the command returns by default |
+| `--no-retry` | Disable automatic retries, including retries on network errors |
 | `-q, --quiet` | Suppress stdout on success |
 | `-h, --help` | Print help |
 | `-V, --version` | Print version |
 
+Paginated commands also accept:
+
+| Flag | Description |
+|------|-------------|
+| `--page-all` | Auto-paginate and stream all results |
+| `--page-limit <N>` | Max pages to fetch (default: `10`) |
+| `--page-delay <MS>` | Delay between page fetches in milliseconds (default: `100`) |
+| `--no-pager` | Disable the pager even on interactive terminals |
+
+Streaming commands also accept:
+
+| Flag | Description |
+|------|-------------|
+| `--no-stream` | Buffer the streaming response and print it as a single value once complete |

@@ -7,25 +7,264 @@ use std::io::{IsTerminal, Read};
 
 use crate::error::CliError;
 
+/// `--help` section for spec parameters the operation cannot run without.
+pub const HELP_HEADING_REQUIRED: &str = "Required parameters";
+/// `--help` section for spec parameters the caller may omit.
+pub const HELP_HEADING_OPTIONAL: &str = "Optional parameters";
+/// `--help` section for per-operation request controls (`--json`,
+/// `--params`, pagination, retries, ...).
+pub const HELP_HEADING_REQUEST: &str = "Request options";
+/// `--help` section for flags every command accepts (output format,
+/// base URL, auth/env-backed variables, ...).
+pub const HELP_HEADING_GLOBAL: &str = "Global options";
+
+/// File every `.global(true)` flag that has no explicit help heading under
+/// [`HELP_HEADING_GLOBAL`], recursively through the whole command tree.
+///
+/// Global flags are registered in several places (root builder, protocol
+/// `build_cli`s, binding grafts, SDK variables) and then copied into every
+/// subcommand by clap, so tagging them here — once, on the finished tree —
+/// keeps them out of the per-operation sections in leaf `--help`. Clap's
+/// auto-generated `--help`/`--version` only exist after `build()`, so the
+/// tree is built first and those two are filed alongside the globals.
+pub fn apply_global_help_heading(mut cmd: clap::Command) -> clap::Command {
+    cmd.build();
+    apply_global_help_heading_built(cmd)
+}
+
+fn apply_global_help_heading_built(cmd: clap::Command) -> clap::Command {
+    let cmd = cmd.mut_args(|arg| {
+        // Clap's auto `--help`/`--version` are identified by their *action*,
+        // not their id. Matching the ids would also capture a spec parameter
+        // named `version`: unlike `help` it is absent from
+        // `BUILTIN_FLAG_NAMES`, so `param_clap_arg_id` leaves the id
+        // un-mangled and an API's own `--version` query param would be filed
+        // under `Global options`. Only the real flags carry these actions —
+        // spec params are `Set`/`Append`/`SetTrue`.
+        let is_auto_help_or_version = matches!(
+            arg.get_action(),
+            clap::ArgAction::Help
+                | clap::ArgAction::HelpShort
+                | clap::ArgAction::HelpLong
+                | clap::ArgAction::Version
+        );
+        // `is_none()` keeps an explicit heading set elsewhere: the per-leaf
+        // global-header copies are tagged at their registration site (see
+        // `openapi::app::register_global_header_on_nonconflicting_leaves`)
+        // because they cannot be `global(true)` after a long-name collision.
+        if (arg.is_global_set() || is_auto_help_or_version) && arg.get_help_heading().is_none() {
+            arg.help_heading(HELP_HEADING_GLOBAL)
+        } else {
+            arg
+        }
+    });
+    apply_required_usage(cmd).mut_subcommands(apply_global_help_heading_built)
+}
+
+/// Hide the [`HELP_HEADING_GLOBAL`] section from `--help` below the root and
+/// end each such page with a pointer to `<app_name> --help` instead.
+///
+/// Clap copies every global flag into every subcommand, so without this each
+/// level repeats the same block the root already shows. Run on a built tree
+/// only to render help: hidden flags still parse, but `--schema` and
+/// completions read `is_hide_set`, so they must see the unmodified tree.
+pub fn hide_global_help_below_root(cmd: clap::Command, app_name: &str) -> clap::Command {
+    cmd.mut_subcommands(|sub| hide_global_help_in_subtree(sub, app_name))
+}
+
+fn hide_global_help_in_subtree(cmd: clap::Command, app_name: &str) -> clap::Command {
+    let visible_global = |arg: &clap::Arg| {
+        arg.get_help_heading() == Some(HELP_HEADING_GLOBAL) && !arg.is_hide_set()
+    };
+    let has_global = cmd.get_arguments().any(visible_global);
+    let examples: Vec<String> = ["format", "query", "dry-run", "profile"]
+        .iter()
+        .filter_map(|id| cmd.get_arguments().find(|a| a.get_id() == *id))
+        .filter(|a| visible_global(a))
+        .filter_map(|a| a.get_long().map(|long| format!("--{long}")))
+        .collect();
+    let mut cmd = cmd.mut_args(|arg| {
+        if arg.get_help_heading() == Some(HELP_HEADING_GLOBAL) {
+            arg.hide(true)
+        } else {
+            arg
+        }
+    });
+    if has_global {
+        let footer = if examples.is_empty() {
+            format!("Global options: see `{app_name} --help`.")
+        } else {
+            format!(
+                "Global options ({}, ...): see `{app_name} --help`.",
+                examples.join(", ")
+            )
+        };
+        let after_help = match cmd.get_after_help() {
+            Some(existing) => format!("{existing}\n\n{footer}"),
+            None => footer,
+        };
+        cmd = cmd.after_help(after_help);
+    }
+    cmd.mut_subcommands(|sub| hide_global_help_in_subtree(sub, app_name))
+}
+
+/// Spell out the flags filed under [`HELP_HEADING_REQUIRED`] in the usage
+/// line — `cli pets create [OPTIONS] --name <NAME> --species <SPECIES>` —
+/// the way clap would if they were clap-required. They are deliberately
+/// not (the executor validates, since `--params`/`--json` can supply the
+/// same input), so the default usage would show only `[OPTIONS]`.
+fn apply_required_usage(mut cmd: clap::Command) -> clap::Command {
+    let mut required: Vec<String> = cmd
+        .get_arguments()
+        .filter(|arg| arg.get_help_heading() == Some(HELP_HEADING_REQUIRED))
+        .filter_map(|arg| {
+            let long = arg.get_long()?;
+            let value = arg
+                .get_value_names()
+                .and_then(|names| names.first())
+                .map(|name| format!(" <{name}>"))
+                .unwrap_or_default();
+            Some(format!("--{long}{value}"))
+        })
+        .collect();
+    if required.is_empty() {
+        return cmd;
+    }
+    required.sort();
+    let default_usage = cmd.render_usage().to_string();
+    let default_usage = default_usage
+        .strip_prefix("Usage: ")
+        .unwrap_or(&default_usage)
+        .trim_end();
+    cmd.override_usage(format!("{default_usage} {}", required.join(" ")))
+}
+
 /// True for `--version`, `-V`, or the bare `version` subcommand.
 pub fn is_version_flag(arg: &str) -> bool {
     matches!(arg, "--version" | "-V" | "version")
 }
 
-/// Resolve the API base URL override from the `--base-url` flag and the
-/// `{NAME}_BASE_URL` env var (flag wins). Validates the flag value for
-/// dangerous characters; the env var is treated as trusted.
+/// Where a resolved base-URL override came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BaseUrlSource {
+    /// `--base-url` on the command line.
+    Flag,
+    /// `base_url` stored on a profile in `profiles.toml`.
+    Profile,
+    /// `<NAME>_BASE_URL` environment variable.
+    Env,
+}
+
+/// Base-URL overrides broken down by source (`--base-url` flag, active
+/// profile, and `<NAME>_BASE_URL` env var).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BaseUrlOverrides {
+    /// Value passed via `--base-url` (validated for dangerous characters).
+    pub flag: Option<String>,
+    /// Value stored on the active profile (`profiles.toml`), if any.
+    pub profile: Option<String>,
+    /// Value from `<NAME>_BASE_URL`, if set.
+    pub env: Option<String>,
+    /// Whether the active profile outranks `<NAME>_BASE_URL` for this invocation.
+    pub profile_outranks_env: bool,
+}
+
+impl BaseUrlOverrides {
+    /// Highest-precedence override and its source, matching
+    /// [`resolve_base_url_override`].
+    pub fn effective(&self) -> Option<(&str, BaseUrlSource)> {
+        if let Some(url) = self.flag.as_deref() {
+            return Some((url, BaseUrlSource::Flag));
+        }
+        if self.profile_outranks_env {
+            if let Some(url) = self.profile.as_deref() {
+                return Some((url, BaseUrlSource::Profile));
+            }
+            if let Some(url) = self.env.as_deref() {
+                return Some((url, BaseUrlSource::Env));
+            }
+        } else {
+            if let Some(url) = self.env.as_deref() {
+                return Some((url, BaseUrlSource::Env));
+            }
+            if let Some(url) = self.profile.as_deref() {
+                return Some((url, BaseUrlSource::Profile));
+            }
+        }
+        None
+    }
+
+    /// Override from `--base-url` or `<NAME>_BASE_URL` only, ignoring any
+    /// `base_url` stored on the active profile.
+    pub fn flag_or_env(&self) -> Option<(&str, BaseUrlSource)> {
+        if let Some(url) = self.flag.as_deref() {
+            return Some((url, BaseUrlSource::Flag));
+        }
+        if let Some(url) = self.env.as_deref() {
+            return Some((url, BaseUrlSource::Env));
+        }
+        None
+    }
+
+    /// Resolve the override for a specific target profile (`--base-url` →
+    /// `profile_base_url` → `<NAME>_BASE_URL`), ignoring whatever unrelated
+    /// profile happens to be active.
+    pub fn for_profile<'a>(
+        &'a self,
+        profile_base_url: Option<&'a str>,
+    ) -> Option<(&'a str, BaseUrlSource)> {
+        if let Some(url) = self.flag.as_deref() {
+            return Some((url, BaseUrlSource::Flag));
+        }
+        if let Some(url) = profile_base_url {
+            return Some((url, BaseUrlSource::Profile));
+        }
+        if let Some(url) = self.env.as_deref() {
+            return Some((url, BaseUrlSource::Env));
+        }
+        None
+    }
+}
+
+/// Resolve each base-URL override source (`--base-url`, active profile's
+/// `base_url`, and `{NAME}_BASE_URL`) separately so callers can inspect or
+/// override the profile rung without losing the flag or env value.
+pub fn resolve_base_url_overrides(
+    matches: &clap::ArgMatches,
+    app_name: &str,
+) -> Result<BaseUrlOverrides, CliError> {
+    let flag = matches.get_one::<String>("base-url").cloned();
+    if let Some(ref url) = flag {
+        crate::output::reject_dangerous_chars(url, "--base-url")?;
+    }
+    let env_var_name = format!("{}_BASE_URL", app_name.to_uppercase().replace('-', "_"));
+    let env = std::env::var(env_var_name).ok();
+    let profile = crate::profiles::base_url();
+    Ok(BaseUrlOverrides {
+        flag,
+        profile,
+        env,
+        profile_outranks_env: crate::profiles::outranks_env(),
+    })
+}
+
+/// Resolve the API base URL override from the `--base-url` flag, the
+/// selected profile's `base_url`, and the `{NAME}_BASE_URL` env var, in that
+/// order. Validates the flag value for dangerous characters; the env var is
+/// treated as trusted, and the profile's value was validated by
+/// `profiles create`.
+///
+/// The env var fills in only what the profile leaves unset; with no profile
+/// selected it is the only override rung. The profile rung exists for
+/// specs that declare no `servers[].variables` to template — region/edge →
+/// URL shaping is then an overlay concern rather than framework code.
 pub fn resolve_base_url_override(
     matches: &clap::ArgMatches,
     app_name: &str,
 ) -> Result<Option<String>, CliError> {
-    let base_url_flag = matches.get_one::<String>("base-url").cloned();
-    if let Some(ref url) = base_url_flag {
-        crate::output::reject_dangerous_chars(url, "--base-url")?;
-    }
-    let env_var_name = format!("{}_BASE_URL", app_name.to_uppercase().replace('-', "_"));
-    let base_url_env_var = std::env::var(env_var_name).ok();
-    Ok(base_url_flag.or(base_url_env_var))
+    Ok(resolve_base_url_overrides(matches, app_name)?
+        .effective()
+        .map(|(url, _)| url.to_string()))
 }
 
 /// Resolve the consumer-supplied `User-Agent` suffix from the suffix
@@ -65,6 +304,31 @@ pub fn wants_schema(args: &[String]) -> bool {
 /// must keep showing help.
 pub fn wants_help(args: &[String]) -> bool {
     args.iter().any(|a| a == "--help" || a == "-h")
+}
+
+/// `--spec` help text, shared by `--help` and `--schema`.
+pub const SPEC_FLAG_HELP: &str =
+    "Print the OpenAPI spec this CLI was built from, with its customizations applied, to stdout";
+
+/// `--spec-raw` help text, shared by `--help` and `--schema`.
+pub const SPEC_RAW_FLAG_HELP: &str =
+    "Print the original OpenAPI spec file(s) bundled in this CLI, unmodified, to stdout";
+
+/// `--no-extract` help text, shared by `--help` and `--schema`.
+pub const NO_EXTRACT_FLAG_HELP: &str =
+    "Print the full response body instead of only the part this command returns by default";
+
+/// `--no-retry` help text, shared by `--help` and `--schema`.
+pub const NO_RETRY_FLAG_HELP: &str =
+    "Disable automatic retries for this command, including retries on network errors";
+
+/// `--retries` help text for an operation command.
+pub fn retries_flag_help(cli_name: &str) -> String {
+    format!(
+        "Retry a failed request up to N more times, overriding this command's default retries. \
+         0 is the same as --no-retry. Falls back to {}_RETRIES, then the active profile.",
+        crate::text::env_var_prefix(cli_name)
+    )
 }
 
 /// True when raw args contain the `--spec` flag.
@@ -238,6 +502,76 @@ mod tests {
 
     fn args(slice: &[&str]) -> Vec<String> {
         slice.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// An operation parameter whose own name is `version` must stay in its
+    /// own section. `version` is absent from `BUILTIN_FLAG_NAMES`, so its
+    /// clap id is not `-param`-mangled and an id-based match for clap's auto
+    /// `--version` would swallow it — hence the action-based check.
+    #[test]
+    fn test_param_named_version_is_not_filed_as_global() {
+        let cmd = clap::Command::new("cli").subcommand(
+            clap::Command::new("list")
+                // No help heading, mirroring a protocol builder that does not
+                // yet assign one (e.g. AsyncAPI channel params).
+                .arg(clap::Arg::new("version").long("version").value_name("STRING"))
+                .arg(
+                    clap::Arg::new("format")
+                        .long("format")
+                        .value_name("FORMAT")
+                        .global(true),
+                ),
+        );
+        let cmd = apply_global_help_heading(cmd);
+        let leaf = cmd.find_subcommand("list").expect("list missing");
+        let heading = |id: &str| {
+            leaf.get_arguments()
+                .find(|a| a.get_id() == id)
+                .unwrap_or_else(|| panic!("{id} missing"))
+                .get_help_heading()
+        };
+        assert_eq!(heading("version"), None, "spec param must keep its own section");
+        assert_eq!(heading("format"), Some(HELP_HEADING_GLOBAL));
+        // Clap's real auto `--help` still lands under Global options.
+        assert_eq!(heading("help"), Some(HELP_HEADING_GLOBAL));
+    }
+
+    #[test]
+    fn test_hide_global_help_below_root() {
+        let cmd =
+            clap::Command::new("app")
+                .subcommand(clap::Command::new("group").subcommand(
+                    clap::Command::new("list").arg(clap::Arg::new("limit").long("limit")),
+                ))
+                .arg(
+                    clap::Arg::new("format")
+                        .long("format")
+                        .value_name("FORMAT")
+                        .global(true),
+                );
+        let cmd = hide_global_help_below_root(apply_global_help_heading(cmd), "app");
+        let is_hidden = |cmd: &clap::Command, id: &str| {
+            cmd.get_arguments()
+                .find(|a| a.get_id() == id)
+                .unwrap_or_else(|| panic!("{id} missing"))
+                .is_hide_set()
+        };
+        assert!(!is_hidden(&cmd, "format"), "root help keeps Global options");
+        assert!(cmd.get_after_help().is_none());
+
+        let mut group = cmd.find_subcommand("group").expect("group missing").clone();
+        let leaf = group.find_subcommand("list").expect("list missing").clone();
+        for sub in [&group, &leaf] {
+            assert!(is_hidden(sub, "format"));
+            assert!(is_hidden(sub, "help"));
+            assert_eq!(
+                sub.get_after_help().map(|h| h.to_string()).as_deref(),
+                Some("Global options (--format, ...): see `app --help`.")
+            );
+        }
+        assert!(!is_hidden(&leaf, "limit"), "operation flags stay visible");
+        let help = group.render_help().to_string();
+        assert!(!help.contains("Global options:"), "{help}");
     }
 
     #[test]
@@ -426,5 +760,66 @@ mod tests {
     fn test_is_errors_subcommand_default_no_format() {
         // Plain `cli errors` with no format flag is still recognized.
         assert!(is_errors_subcommand(&args(&["cli", "errors"])));
+    }
+
+    #[test]
+    fn test_base_url_overrides_precedence_and_sources() {
+        let overrides = BaseUrlOverrides {
+            flag: Some("https://flag.example.com".into()),
+            profile: Some("https://profile.example.com".into()),
+            env: Some("https://env.example.com".into()),
+            profile_outranks_env: true,
+        };
+        assert_eq!(
+            overrides.effective(),
+            Some(("https://flag.example.com", BaseUrlSource::Flag))
+        );
+        assert_eq!(
+            overrides.flag_or_env(),
+            Some(("https://flag.example.com", BaseUrlSource::Flag))
+        );
+        assert_eq!(
+            overrides.for_profile(Some("https://target.example.com")),
+            Some(("https://flag.example.com", BaseUrlSource::Flag))
+        );
+
+        let no_flag = BaseUrlOverrides {
+            flag: None,
+            profile: Some("https://staging.example.com".into()),
+            env: Some("https://env.example.com".into()),
+            profile_outranks_env: true,
+        };
+        assert_eq!(
+            no_flag.effective(),
+            Some(("https://staging.example.com", BaseUrlSource::Profile))
+        );
+        assert_eq!(
+            no_flag.flag_or_env(),
+            Some(("https://env.example.com", BaseUrlSource::Env))
+        );
+        // Logging in to a new profile ignores the active staging profile,
+        // falling back to env; logging in to a named profile with its own
+        // base_url uses that profile's base_url.
+        assert_eq!(
+            no_flag.for_profile(None),
+            Some(("https://env.example.com", BaseUrlSource::Env))
+        );
+        assert_eq!(
+            no_flag.for_profile(Some("https://target.example.com")),
+            Some(("https://target.example.com", BaseUrlSource::Profile))
+        );
+
+        let profile_only = BaseUrlOverrides {
+            flag: None,
+            profile: Some("https://staging.example.com".into()),
+            env: None,
+            profile_outranks_env: true,
+        };
+        assert_eq!(profile_only.flag_or_env(), None);
+        assert_eq!(profile_only.for_profile(None), None);
+        assert_eq!(
+            profile_only.for_profile(Some("https://other.example.com")),
+            Some(("https://other.example.com", BaseUrlSource::Profile))
+        );
     }
 }

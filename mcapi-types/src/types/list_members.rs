@@ -15,6 +15,11 @@ pub struct ListMembers {
     /// As Mailchimp evolves beyond email, you may eventually have contacts without email addresses. While the `id` is the MD5 hash of their email address, this `contact_id` is agnostic of contact’s inclusion of an email address.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub contact_id: Option<String>,
+    /// The date and time the contact was added to the audience, in ISO 8601 format. This value does not change when the opt-in or signup timestamp is updated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
+    #[serde(with = "crate::core::flexible_datetime::offset::option")]
+    pub date_added: Option<DateTime<FixedOffset>>,
     /// Email address for a subscriber.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub email_address: Option<String>,
@@ -122,6 +127,7 @@ pub struct ListMembersBuilder {
     links: Option<Vec<ListMembersLinksItem>>,
     consents_to_one_to_one_messaging: Option<bool>,
     contact_id: Option<String>,
+    date_added: Option<DateTime<FixedOffset>>,
     email_address: Option<String>,
     email_client: Option<String>,
     email_type: Option<serde_json::Value>,
@@ -166,6 +172,11 @@ impl ListMembersBuilder {
 
     pub fn contact_id(mut self, value: impl Into<String>) -> Self {
         self.contact_id = Some(value.into());
+        self
+    }
+
+    pub fn date_added(mut self, value: DateTime<FixedOffset>) -> Self {
+        self.date_added = Some(value);
         self
     }
 
@@ -320,6 +331,7 @@ impl ListMembersBuilder {
             links: self.links,
             consents_to_one_to_one_messaging: self.consents_to_one_to_one_messaging,
             contact_id: self.contact_id,
+            date_added: self.date_added,
             email_address: self.email_address,
             email_client: self.email_client,
             email_type: self.email_type,

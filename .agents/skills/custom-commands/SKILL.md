@@ -34,14 +34,15 @@ use mcapi_sdk::api::*;
 
 pub fn register(app: CliApp) -> CliApp {
     let app = app.command(
-        clap::Command::new("my-command")
-            .about("Description of your command")
-            .arg(clap::Arg::new("id").required(true)),
+        clap::Command::new("get")
+            .about("Get account export info")
+            .arg(clap::Arg::new("export_id").required(true))
+        ,
         |matches, ctx| {
-            let id = matches.get_one::<String>("id").unwrap();
+            let export_id = matches.get_one::<String>("export_id").unwrap();
             let client = super::sdk::client(ctx);
             let result = super::sdk::block_on(
-                client.audiences.get(id),
+                client.account_exports.get(export_id),
             )?;
             println!("{}", serde_json::to_string_pretty(&result).unwrap());
             Ok(())
@@ -51,6 +52,12 @@ pub fn register(app: CliApp) -> CliApp {
 }
 ```
 
+Then build and test:
+```bash
+cargo build
+mcapi get <export_id>
+```
+
 ### 2. Available SDK Clients
 
 The `super::sdk::client(ctx)` call returns a `mcapi_sdk::api::Client`
@@ -58,7 +65,35 @@ with the following sub-clients:
 
 | Field | Type | Description |
 |-------|------|-------------|
+| `client.root` | `mcapi_sdk::api::RootClient` | root operations |
+| `client.account_exports` | `mcapi_sdk::api::AccountExportsClient` | account_exports operations |
+| `client.activity_feed` | `mcapi_sdk::api::ActivityFeedClient` | activity_feed operations |
 | `client.audiences` | `mcapi_sdk::api::AudiencesClient` | audiences operations |
+| `client.segments` | `mcapi_sdk::api::SegmentsClient` | segments operations |
+| `client.authorized_apps` | `mcapi_sdk::api::AuthorizedAppsClient` | authorized_apps operations |
+| `client.automations` | `mcapi_sdk::api::AutomationsClient` | automations operations |
+| `client.batch_webhooks` | `mcapi_sdk::api::BatchWebhooksClient` | batch_webhooks operations |
+| `client.batches` | `mcapi_sdk::api::BatchesClient` | batches operations |
+| `client.campaign_folders` | `mcapi_sdk::api::CampaignFoldersClient` | campaign_folders operations |
+| `client.campaigns` | `mcapi_sdk::api::CampaignsClient` | campaigns operations |
+| `client.connected_sites` | `mcapi_sdk::api::ConnectedSitesClient` | connected_sites operations |
+| `client.conversations` | `mcapi_sdk::api::ConversationsClient` | conversations operations |
+| `client.customer_journeys` | `mcapi_sdk::api::CustomerJourneysClient` | customer_journeys operations |
+| `client.ecommerce` | `mcapi_sdk::api::EcommerceClient` | ecommerce operations |
+| `client.facebook_ads` | `mcapi_sdk::api::FacebookAdsClient` | facebook_ads operations |
+| `client.file_manager` | `mcapi_sdk::api::FileManagerClient` | file_manager operations |
+| `client.landing_pages` | `mcapi_sdk::api::LandingPagesClient` | landing_pages operations |
+| `client.lists` | `mcapi_sdk::api::ListsClient` | lists operations |
+| `client.surveys` | `mcapi_sdk::api::SurveysClient` | surveys operations |
+| `client.ping` | `mcapi_sdk::api::PingClient` | ping operations |
+| `client.reporting` | `mcapi_sdk::api::ReportingClient` | reporting operations |
+| `client.reports` | `mcapi_sdk::api::ReportsClient` | reports operations |
+| `client.search_campaigns` | `mcapi_sdk::api::SearchCampaignsClient` | search_campaigns operations |
+| `client.sms_campaigns` | `mcapi_sdk::api::SmsCampaignsClient` | sms_campaigns operations |
+| `client.search_members` | `mcapi_sdk::api::SearchMembersClient` | search_members operations |
+| `client.template_folders` | `mcapi_sdk::api::TemplateFoldersClient` | template_folders operations |
+| `client.templates` | `mcapi_sdk::api::TemplatesClient` | templates operations |
+| `client.verified_domains` | `mcapi_sdk::api::VerifiedDomainsClient` | verified_domains operations |
 
 ### 3. Key Patterns
 

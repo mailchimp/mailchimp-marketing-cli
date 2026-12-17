@@ -15,20 +15,11 @@
 //!     };
 //!     let client = McapiClient::new(config).expect("Failed to build client");
 //!     client
-//!         .audiences
-//!         .get_audience_contact_list(
-//!             &"audience_id".to_string(),
-//!             &GetAudienceContactListQueryRequest {
+//!         .root
+//!         .list(
+//!             &RootListQueryRequest {
 //!                 fields: vec![],
 //!                 exclude_fields: vec![],
-//!                 count: None,
-//!                 cursor: None,
-//!                 created_before: None,
-//!                 created_since: None,
-//!                 updated_before: None,
-//!                 updated_since: None,
-//!                 sort_field: None,
-//!                 sort_dir: None,
 //!             },
 //!             None,
 //!         )

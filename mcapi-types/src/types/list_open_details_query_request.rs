@@ -22,10 +22,10 @@ pub struct ListOpenDetailsQueryRequest {
     pub since: Option<String>,
     /// Returns open reports sorted by the specified field.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_field: Option<ListOpenDetailsRequestSortField>,
+    pub sort_field: Option<ListOpenDetailsReportsRequestSortField>,
     /// Determines the order direction for sorted results.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_dir: Option<ListOpenDetailsRequestSortDir>,
+    pub sort_dir: Option<ListOpenDetailsReportsRequestSortDir>,
     /// When true, exclude automated (proxy/bot) opens so the returned open counts reflect human opens only, matching the in-app Recipient Activity view. A member whose opens are all automated is excluded from the human-only view. Defaults to false (all opens).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub filter_bots: Option<bool>,
@@ -45,8 +45,8 @@ pub struct ListOpenDetailsQueryRequestBuilder {
     count: Option<i64>,
     offset: Option<i64>,
     since: Option<String>,
-    sort_field: Option<ListOpenDetailsRequestSortField>,
-    sort_dir: Option<ListOpenDetailsRequestSortDir>,
+    sort_field: Option<ListOpenDetailsReportsRequestSortField>,
+    sort_dir: Option<ListOpenDetailsReportsRequestSortDir>,
     filter_bots: Option<bool>,
 }
 
@@ -76,12 +76,12 @@ impl ListOpenDetailsQueryRequestBuilder {
         self
     }
 
-    pub fn sort_field(mut self, value: ListOpenDetailsRequestSortField) -> Self {
+    pub fn sort_field(mut self, value: ListOpenDetailsReportsRequestSortField) -> Self {
         self.sort_field = Some(value);
         self
     }
 
-    pub fn sort_dir(mut self, value: ListOpenDetailsRequestSortDir) -> Self {
+    pub fn sort_dir(mut self, value: ListOpenDetailsReportsRequestSortDir) -> Self {
         self.sort_dir = Some(value);
         self
     }

@@ -41,6 +41,10 @@ impl AuthProvider for AnyAuthProvider {
         self.providers.iter().any(|p| p.has_credentials())
     }
 
+    fn has_stored_credentials(&self) -> bool {
+        self.providers.iter().any(|p| p.has_stored_credentials())
+    }
+
     fn inject_token_cache(&self, cli_name: &str) {
         for p in &self.providers {
             p.inject_token_cache(cli_name);
@@ -61,6 +65,52 @@ impl AuthProvider for AnyAuthProvider {
             .collect()
     }
 
+    /// The first child with credentials wins, so two children holding
+    /// *different* credentials shadow each other. Schemes bound to the same
+    /// sources (several Basic schemes reading the same env vars) are one.
+    fn shadows_credentials(&self, endpoint: &EndpointAuthMetadata) -> bool {
+        self.providers
+            .iter()
+            .any(|p| p.shadows_credentials(endpoint))
+            || distinct_credential_sets(
+                self.providers
+                    .iter()
+                    .filter(|p| p.has_credentials_for(endpoint))
+                    .map(|p| p.sent_credential_hints(endpoint)),
+            ) > 1
+    }
+
+    /// Mirrors [`apply`](Self::apply): the first child with credentials for
+    /// `endpoint`, preferring stored ones when a profile outranks env vars.
+    fn sent_credential_hints(&self, endpoint: &EndpointAuthMetadata) -> Vec<String> {
+        let usable = |p: &&DynAuthProvider| p.has_credentials_for(endpoint);
+        let chosen = if crate::profiles::outranks_env() {
+            self.providers
+                .iter()
+                .filter(usable)
+                .find(|p| p.has_stored_credentials())
+                .or_else(|| self.providers.iter().find(usable))
+        } else {
+            self.providers.iter().find(usable)
+        };
+        chosen
+            .map(|p| p.sent_credential_hints(endpoint))
+            .unwrap_or_default()
+    }
+
+    fn populated_credential_hints_for(&self, endpoint: &EndpointAuthMetadata) -> Vec<String> {
+        self.providers
+            .iter()
+            .flat_map(|p| p.populated_credential_hints_for(endpoint))
+            .collect()
+    }
+
+    fn selected_requirement(&self, requirements: &[HashMap<String, Vec<String>>]) -> Option<usize> {
+        self.providers
+            .iter()
+            .find_map(|p| p.selected_requirement(requirements))
+    }
+
     fn has_credentials_for(&self, endpoint: &EndpointAuthMetadata) -> bool {
         self.providers
             .iter()
@@ -77,6 +127,13 @@ impl AuthProvider for AnyAuthProvider {
         // credentials for some scheme. Leaf providers (Bearer/Basic/Header)
         // ignore the endpoint, so this degenerates to `has_credentials()`
         // for them.
+        if crate::profiles::outranks_env() {
+            for provider in &self.providers {
+                if provider.has_stored_credentials() && provider.has_credentials_for(endpoint) {
+                    return provider.apply(request, endpoint);
+                }
+            }
+        }
         for provider in &self.providers {
             if provider.has_credentials_for(endpoint) {
                 return provider.apply(request, endpoint);
@@ -84,6 +141,22 @@ impl AuthProvider for AnyAuthProvider {
         }
         Ok(request)
     }
+}
+
+/// How many different non-empty sets of populated sources there are.
+fn distinct_credential_sets(sets: impl Iterator<Item = Vec<String>>) -> usize {
+    let mut seen: Vec<Vec<String>> = Vec::new();
+    for mut set in sets {
+        if set.is_empty() {
+            continue;
+        }
+        set.sort();
+        set.dedup();
+        if !seen.contains(&set) {
+            seen.push(set);
+        }
+    }
+    seen.len()
 }
 
 // ---------------------------------------------------------------------------
@@ -125,6 +198,14 @@ impl AuthProvider for AllAuthProvider {
         !self.providers.is_empty() && self.providers.iter().all(|p| p.has_credentials())
     }
 
+    fn has_stored_credentials(&self) -> bool {
+        !self.providers.is_empty()
+            && self
+                .providers
+                .iter()
+                .all(|p| p.has_stored_credentials())
+    }
+
     fn inject_token_cache(&self, cli_name: &str) {
         for p in &self.providers {
             p.inject_token_cache(cli_name);
@@ -143,6 +224,33 @@ impl AuthProvider for AllAuthProvider {
             .iter()
             .flat_map(|p| p.populated_credential_hints())
             .collect()
+    }
+
+    /// Every child is applied, so no child outranks another.
+    fn shadows_credentials(&self, endpoint: &EndpointAuthMetadata) -> bool {
+        self.providers
+            .iter()
+            .any(|p| p.shadows_credentials(endpoint))
+    }
+
+    fn sent_credential_hints(&self, endpoint: &EndpointAuthMetadata) -> Vec<String> {
+        self.providers
+            .iter()
+            .flat_map(|p| p.sent_credential_hints(endpoint))
+            .collect()
+    }
+
+    fn populated_credential_hints_for(&self, endpoint: &EndpointAuthMetadata) -> Vec<String> {
+        self.providers
+            .iter()
+            .flat_map(|p| p.populated_credential_hints_for(endpoint))
+            .collect()
+    }
+
+    fn selected_requirement(&self, requirements: &[HashMap<String, Vec<String>>]) -> Option<usize> {
+        self.providers
+            .iter()
+            .find_map(|p| p.selected_requirement(requirements))
     }
 
     fn has_credentials_for(&self, endpoint: &EndpointAuthMetadata) -> bool {
@@ -219,6 +327,14 @@ impl AuthProvider for LayeredAuthProvider {
         self.primary.has_credentials()
     }
 
+    fn has_stored_credentials(&self) -> bool {
+        // Same primary-only rule: a supplementary header is never what makes a
+        // profile's credentials "stored". Delegating rather than inheriting the
+        // trait default keeps this composite honest if it is ever nested inside
+        // an Any/Routing wrapper — today it is always the outermost one.
+        self.primary.has_stored_credentials()
+    }
+
     fn inject_token_cache(&self, cli_name: &str) {
         self.primary.inject_token_cache(cli_name);
         for layer in &self.layers {
@@ -239,6 +355,22 @@ impl AuthProvider for LayeredAuthProvider {
         // back to the trait default, which returns the *unfiltered* hints and
         // silently undid the filtering for every CLI wrapped in a layer.
         self.primary.populated_credential_hints()
+    }
+
+    fn shadows_credentials(&self, endpoint: &EndpointAuthMetadata) -> bool {
+        self.primary.shadows_credentials(endpoint)
+    }
+
+    fn sent_credential_hints(&self, endpoint: &EndpointAuthMetadata) -> Vec<String> {
+        self.primary.sent_credential_hints(endpoint)
+    }
+
+    fn populated_credential_hints_for(&self, endpoint: &EndpointAuthMetadata) -> Vec<String> {
+        self.primary.populated_credential_hints_for(endpoint)
+    }
+
+    fn selected_requirement(&self, requirements: &[HashMap<String, Vec<String>>]) -> Option<usize> {
+        self.primary.selected_requirement(requirements)
     }
 
     fn has_credentials_for(&self, endpoint: &EndpointAuthMetadata) -> bool {
@@ -320,6 +452,14 @@ impl AuthProvider for RoutingAuthProvider {
             || self.default.as_ref().is_some_and(|p| p.has_credentials())
     }
 
+    fn has_stored_credentials(&self) -> bool {
+        self.schemes.values().any(|p| p.has_stored_credentials())
+            || self
+                .default
+                .as_ref()
+                .is_some_and(|p| p.has_stored_credentials())
+    }
+
     fn inject_token_cache(&self, cli_name: &str) {
         for p in self.schemes.values() {
             p.inject_token_cache(cli_name);
@@ -358,6 +498,90 @@ impl AuthProvider for RoutingAuthProvider {
             hints.extend(d.populated_credential_hints());
         }
         hints
+    }
+
+    fn sent_credential_hints(&self, endpoint: &EndpointAuthMetadata) -> Vec<String> {
+        match &endpoint.security_requirements {
+            None => self
+                .default
+                .as_ref()
+                .map(|d| d.sent_credential_hints(endpoint))
+                .unwrap_or_default(),
+            Some(reqs) => {
+                let Some(requirement) = self.chosen_requirement(reqs) else {
+                    return Vec::new();
+                };
+                let mut names: Vec<&String> = requirement.keys().collect();
+                names.sort();
+                names
+                    .into_iter()
+                    .flat_map(|name| self.schemes[name].sent_credential_hints(endpoint))
+                    .collect()
+            }
+        }
+    }
+
+    fn selected_requirement(&self, requirements: &[HashMap<String, Vec<String>>]) -> Option<usize> {
+        let chosen = self.chosen_requirement(requirements)?;
+        requirements.iter().position(|r| std::ptr::eq(r, chosen))
+    }
+
+    fn populated_credential_hints_for(&self, endpoint: &EndpointAuthMetadata) -> Vec<String> {
+        match &endpoint.security_requirements {
+            None => match &self.default {
+                Some(d) => d.populated_credential_hints_for(endpoint),
+                None => self.populated_credential_hints(),
+            },
+            Some(reqs) => {
+                let mut names: Vec<&String> = reqs.iter().flat_map(|req| req.keys()).collect();
+                names.sort();
+                names.dedup();
+                names
+                    .into_iter()
+                    .filter_map(|name| self.schemes.get(name))
+                    .flat_map(|p| p.populated_credential_hints_for(endpoint))
+                    .collect()
+            }
+        }
+    }
+
+    /// Mirrors [`apply`](Self::apply): an endpoint with requirements uses the
+    /// first one whose schemes all hold credentials, so two such requirements
+    /// with different credentials shadow each other.
+    fn shadows_credentials(&self, endpoint: &EndpointAuthMetadata) -> bool {
+        let Some(reqs) = &endpoint.security_requirements else {
+            return match &self.default {
+                Some(d) => d.shadows_credentials(endpoint),
+                None => {
+                    self.schemes
+                        .values()
+                        .any(|p| p.shadows_credentials(endpoint))
+                        || distinct_credential_sets(
+                            self.schemes
+                                .values()
+                                .filter(|p| p.has_credentials())
+                                .map(|p| p.sent_credential_hints(endpoint)),
+                        ) > 1
+                }
+            };
+        };
+        let usable: Vec<Vec<&DynAuthProvider>> = reqs
+            .iter()
+            .filter_map(|req| {
+                req.keys()
+                    .map(|name| self.schemes.get(name).filter(|p| p.has_credentials()))
+                    .collect::<Option<Vec<_>>>()
+            })
+            .collect();
+        usable
+            .iter()
+            .flatten()
+            .any(|p| p.shadows_credentials(endpoint))
+            || distinct_credential_sets(usable.iter().map(|req| {
+                req.iter()
+                    .flat_map(|p| p.sent_credential_hints(endpoint))
+                    .collect()
+            })) > 1
     }
 
     /// Endpoint-aware credential check.
@@ -410,13 +634,21 @@ impl AuthProvider for RoutingAuthProvider {
             Some(reqs) => reqs,
         };
 
-        let satisfiable = requirements.iter().find(|req| {
-            req.keys().all(|name| {
-                self.schemes
-                    .get(name)
-                    .is_some_and(|p| p.has_credentials())
-            })
-        });
+        // With a profile in play (however it was selected), prefer a
+        // requirement this profile actually stored credentials for over the
+        // first merely satisfiable one. Unprofiled, spec order decides as it
+        // always has.
+        //
+        // `all(has_stored_credentials)` is deliberately strict: an AND
+        // requirement mixing a keyring-backed scheme with an env-backed one
+        // (bearer + a static account-id header) is never "all stored", so the
+        // preference doesn't engage for it and the fallthrough picks spec
+        // order. Loosening this to "any stored, all satisfiable" would cover
+        // that case but would also let one stored half of a requirement drag
+        // in an ambient other half — the same mixed-provenance trap
+        // `resolve_client_id` has to avoid. Left strict until a real API asks
+        // for it.
+        let satisfiable = self.chosen_requirement(requirements);
 
         let Some(requirement) = satisfiable else {
             // No declared requirement is satisfiable. Diverges from the TS
@@ -444,6 +676,42 @@ impl AuthProvider for RoutingAuthProvider {
     }
 }
 
+impl RoutingAuthProvider {
+    /// The requirement [`apply`](AuthProvider::apply) sends credentials for.
+    fn chosen_requirement<'a>(
+        &self,
+        requirements: &'a [HashMap<String, Vec<String>>],
+    ) -> Option<&'a HashMap<String, Vec<String>>> {
+        if crate::profiles::outranks_env() {
+            requirements
+                .iter()
+                .find(|req| {
+                    req.keys().all(|name| {
+                        self.schemes
+                            .get(name)
+                            .is_some_and(|p| p.has_stored_credentials())
+                    })
+                })
+                .or_else(|| self.satisfiable_requirement(requirements))
+        } else {
+            self.satisfiable_requirement(requirements)
+        }
+    }
+
+    fn satisfiable_requirement<'a>(
+        &self,
+        requirements: &'a [HashMap<String, Vec<String>>],
+    ) -> Option<&'a HashMap<String, Vec<String>>> {
+        requirements.iter().find(|req| {
+            req.keys().all(|name| {
+                self.schemes
+                    .get(name)
+                    .is_some_and(|p| p.has_credentials())
+            })
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -451,7 +719,43 @@ mod tests {
 
     use crate::auth::credential::AuthCredentialSource;
     use crate::auth::schemes::{BearerAuthProvider, HeaderAuthProvider};
-    use crate::auth::test_helpers::{api_key, auth_header, bearer, header, req};
+    use crate::auth::test_helpers::{
+        api_key, auth_header, bearer, header, req, GlobalAuthStateGuard,
+    };
+    use crate::profiles::SelectionSource;
+
+    /// Install the global state one precedence test needs: a profile selected
+    /// by `source`, a keyring that either holds the stored bearer or doesn't,
+    /// and the env vars backing the basic scheme. The returned guard undoes
+    /// all of it on drop, panic included — keep it bound for the test's body.
+    fn precedence_state(source: SelectionSource, stored: bool) -> GlobalAuthStateGuard {
+        let mut guard = GlobalAuthStateGuard::new();
+        guard.install_profile("test", source);
+        if stored {
+            guard.install_keyring("compose-test", "oauth", "stored-token");
+        } else {
+            guard.install_empty_keyring();
+        }
+        guard
+            .set_env("FERN_COMPOSE_BASIC_USER", "user")
+            .set_env("FERN_COMPOSE_BASIC_PASSWORD", "password");
+        guard
+    }
+
+    fn basic_env_provider() -> DynAuthProvider {
+        Arc::new(crate::auth::schemes::BasicAuthProvider::new(
+            "basic",
+            AuthCredentialSource::from_env("FERN_COMPOSE_BASIC_USER"),
+            AuthCredentialSource::from_env("FERN_COMPOSE_BASIC_PASSWORD"),
+        ))
+    }
+
+    fn stored_bearer_provider() -> DynAuthProvider {
+        Arc::new(BearerAuthProvider::new(
+            "oauth",
+            AuthCredentialSource::keyring("compose-test", "oauth"),
+        ))
+    }
 
     // -------- AnyAuthProvider --------
 
@@ -466,6 +770,42 @@ mod tests {
         assert!(any.has_credentials());
         let r = any.apply(req(), &EndpointAuthMetadata::unspecified()).unwrap();
         assert_eq!(header(r, "x-api-key").as_deref(), Some("k"));
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn any_auth_prefers_stored_provider_for_named_profile() {
+        let _state = precedence_state(SelectionSource::Flag, true);
+        let any = AnyAuthProvider::new(vec![basic_env_provider(), stored_bearer_provider()]);
+
+        let r = any.apply(req(), &EndpointAuthMetadata::unspecified()).unwrap();
+        assert_eq!(auth_header(r).as_deref(), Some("Bearer stored-token"));
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn any_auth_prefers_stored_provider_for_ambient_profile() {
+        for source in [SelectionSource::Active, SelectionSource::Env] {
+            let _state = precedence_state(source, true);
+            let any = AnyAuthProvider::new(vec![basic_env_provider(), stored_bearer_provider()]);
+
+            let r = any.apply(req(), &EndpointAuthMetadata::unspecified()).unwrap();
+            assert_eq!(
+                auth_header(r).as_deref(),
+                Some("Bearer stored-token"),
+                "{source:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn any_auth_falls_back_when_named_profile_has_no_stored_provider() {
+        let _state = precedence_state(SelectionSource::Flag, false);
+        let any = AnyAuthProvider::new(vec![basic_env_provider(), stored_bearer_provider()]);
+
+        let r = any.apply(req(), &EndpointAuthMetadata::unspecified()).unwrap();
+        assert!(auth_header(r).unwrap().starts_with("Basic "));
     }
 
     #[tokio::test]
@@ -700,6 +1040,57 @@ mod tests {
         let endpoint = EndpointAuthMetadata::with_requirements(vec![req_a]);
         let out = routing.apply(req(), &endpoint).unwrap();
         assert_eq!(header(out, "x-api-key").as_deref(), Some("k"));
+    }
+
+    fn precedence_routing() -> RoutingAuthProvider {
+        let mut schemes = HashMap::new();
+        schemes.insert("basic".to_string(), basic_env_provider());
+        schemes.insert("oauth".to_string(), stored_bearer_provider());
+        RoutingAuthProvider::new(schemes)
+    }
+
+    fn precedence_endpoint() -> EndpointAuthMetadata {
+        let mut basic = HashMap::new();
+        basic.insert("basic".to_string(), Vec::<String>::new());
+        let mut oauth = HashMap::new();
+        oauth.insert("oauth".to_string(), Vec::<String>::new());
+        EndpointAuthMetadata::with_requirements(vec![basic, oauth])
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn routing_prefers_stored_requirement_for_named_profile() {
+        let _state = precedence_state(SelectionSource::Flag, true);
+        let out = precedence_routing()
+            .apply(req(), &precedence_endpoint())
+            .unwrap();
+        assert_eq!(auth_header(out).as_deref(), Some("Bearer stored-token"));
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn routing_prefers_stored_requirement_for_ambient_profile() {
+        for source in [SelectionSource::Active, SelectionSource::Env] {
+            let _state = precedence_state(source, true);
+            let out = precedence_routing()
+                .apply(req(), &precedence_endpoint())
+                .unwrap();
+            assert_eq!(
+                auth_header(out).as_deref(),
+                Some("Bearer stored-token"),
+                "{source:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn routing_falls_back_when_named_profile_has_no_stored_requirement() {
+        let _state = precedence_state(SelectionSource::Flag, false);
+        let out = precedence_routing()
+            .apply(req(), &precedence_endpoint())
+            .unwrap();
+        assert!(auth_header(out).unwrap().starts_with("Basic "));
     }
 
     #[tokio::test]

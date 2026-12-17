@@ -22,7 +22,7 @@ pub struct ListMembersQueryRequest {
     pub email_type: Option<String>,
     /// The subscriber's status.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub status: Option<ListMembersRequestStatus>,
+    pub status: Option<ListMembersListsRequestStatus>,
     /// Restrict results to subscribers who opted-in after the set timeframe. Uses ISO 8601 time format: 2015-10-21T15:41:36+00:00.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub since_timestamp_opt: Option<String>,
@@ -49,13 +49,13 @@ pub struct ListMembersQueryRequest {
     pub interest_ids: Option<String>,
     /// Used to filter list members by interests. Must be accompanied by interest_category_id and interest_ids. "any" will match a member with any of the interest supplied, "all" will only match members with every interest supplied, and "none" will match members without any of the interest supplied.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub interest_match: Option<ListMembersRequestInterestMatch>,
+    pub interest_match: Option<ListMembersListsRequestInterestMatch>,
     /// Returns files sorted by the specified field.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_field: Option<ListMembersRequestSortField>,
+    pub sort_field: Option<ListMembersListsRequestSortField>,
     /// Determines the order direction for sorted results.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_dir: Option<ListMembersRequestSortDir>,
+    pub sort_dir: Option<ListMembersListsRequestSortDir>,
     /// Filter subscribers by those subscribed/unsubscribed/pending/cleaned since last email campaign send. Member status is required to use this filter.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub since_last_campaign: Option<bool>,
@@ -78,7 +78,7 @@ pub struct ListMembersQueryRequestBuilder {
     count: Option<i64>,
     offset: Option<i64>,
     email_type: Option<String>,
-    status: Option<ListMembersRequestStatus>,
+    status: Option<ListMembersListsRequestStatus>,
     since_timestamp_opt: Option<String>,
     before_timestamp_opt: Option<String>,
     since_last_changed: Option<String>,
@@ -87,9 +87,9 @@ pub struct ListMembersQueryRequestBuilder {
     vip_only: Option<bool>,
     interest_category_id: Option<String>,
     interest_ids: Option<String>,
-    interest_match: Option<ListMembersRequestInterestMatch>,
-    sort_field: Option<ListMembersRequestSortField>,
-    sort_dir: Option<ListMembersRequestSortDir>,
+    interest_match: Option<ListMembersListsRequestInterestMatch>,
+    sort_field: Option<ListMembersListsRequestSortField>,
+    sort_dir: Option<ListMembersListsRequestSortDir>,
     since_last_campaign: Option<bool>,
     unsubscribed_since: Option<String>,
 }
@@ -120,7 +120,7 @@ impl ListMembersQueryRequestBuilder {
         self
     }
 
-    pub fn status(mut self, value: ListMembersRequestStatus) -> Self {
+    pub fn status(mut self, value: ListMembersListsRequestStatus) -> Self {
         self.status = Some(value);
         self
     }
@@ -165,17 +165,17 @@ impl ListMembersQueryRequestBuilder {
         self
     }
 
-    pub fn interest_match(mut self, value: ListMembersRequestInterestMatch) -> Self {
+    pub fn interest_match(mut self, value: ListMembersListsRequestInterestMatch) -> Self {
         self.interest_match = Some(value);
         self
     }
 
-    pub fn sort_field(mut self, value: ListMembersRequestSortField) -> Self {
+    pub fn sort_field(mut self, value: ListMembersListsRequestSortField) -> Self {
         self.sort_field = Some(value);
         self
     }
 
-    pub fn sort_dir(mut self, value: ListMembersRequestSortDir) -> Self {
+    pub fn sort_dir(mut self, value: ListMembersListsRequestSortDir) -> Self {
         self.sort_dir = Some(value);
         self
     }

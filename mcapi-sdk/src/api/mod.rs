@@ -9,6 +9,14 @@
 
 pub mod resources;
 
-pub use resources::{ApiClient, AudiencesClient};
+pub use resources::{
+    AccountExportsClient, ActivityFeedClient, ApiClient, AudiencesClient, AuthorizedAppsClient,
+    AutomationsClient, BatchWebhooksClient, BatchesClient, CampaignFoldersClient, CampaignsClient,
+    ConnectedSitesClient, ConversationsClient, CustomerJourneysClient, EcommerceClient,
+    FacebookAdsClient, FileManagerClient, LandingPagesClient, ListsClient, PingClient,
+    ReportingClient, ReportsClient, RootClient, SearchCampaignsClient, SearchMembersClient,
+    SegmentsClient, SmsCampaignsClient, SurveysClient, TemplateFoldersClient, TemplatesClient,
+    VerifiedDomainsClient,
+};
 
 pub use mcapi_types::*;

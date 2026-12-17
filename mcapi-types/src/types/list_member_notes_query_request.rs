@@ -7,10 +7,10 @@ use super::*;
 pub struct ListMemberNotesQueryRequest {
     /// Returns notes sorted by the specified field.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_field: Option<ListMemberNotesRequestSortField>,
+    pub sort_field: Option<ListMemberNotesListsRequestSortField>,
     /// Determines the order direction for sorted results.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_dir: Option<ListMemberNotesRequestSortDir>,
+    pub sort_dir: Option<ListMemberNotesListsRequestSortDir>,
     /// A comma-separated list of fields to return. Reference parameters of sub-objects with dot notation.
     #[serde(default)]
     pub fields: Vec<Option<String>>,
@@ -34,8 +34,8 @@ impl ListMemberNotesQueryRequest {
 #[derive(Clone, PartialEq, Default, Debug)]
 #[non_exhaustive]
 pub struct ListMemberNotesQueryRequestBuilder {
-    sort_field: Option<ListMemberNotesRequestSortField>,
-    sort_dir: Option<ListMemberNotesRequestSortDir>,
+    sort_field: Option<ListMemberNotesListsRequestSortField>,
+    sort_dir: Option<ListMemberNotesListsRequestSortDir>,
     fields: Option<Vec<Option<String>>>,
     exclude_fields: Option<Vec<Option<String>>>,
     count: Option<i64>,
@@ -43,12 +43,12 @@ pub struct ListMemberNotesQueryRequestBuilder {
 }
 
 impl ListMemberNotesQueryRequestBuilder {
-    pub fn sort_field(mut self, value: ListMemberNotesRequestSortField) -> Self {
+    pub fn sort_field(mut self, value: ListMemberNotesListsRequestSortField) -> Self {
         self.sort_field = Some(value);
         self
     }
 
-    pub fn sort_dir(mut self, value: ListMemberNotesRequestSortDir) -> Self {
+    pub fn sort_dir(mut self, value: ListMemberNotesListsRequestSortDir) -> Self {
         self.sort_dir = Some(value);
         self
     }

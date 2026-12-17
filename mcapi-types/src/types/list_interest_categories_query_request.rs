@@ -22,10 +22,10 @@ pub struct ListInterestCategoriesQueryRequest {
     pub r#type: Option<String>,
     /// Returns interest categories sorted by the specified field. Defaults to display_order.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_field: Option<ListInterestCategoriesRequestSortField>,
+    pub sort_field: Option<ListInterestCategoriesListsRequestSortField>,
     /// Determines the order direction for sorted results.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_dir: Option<ListInterestCategoriesRequestSortDir>,
+    pub sort_dir: Option<ListInterestCategoriesListsRequestSortDir>,
 }
 
 impl ListInterestCategoriesQueryRequest {
@@ -42,8 +42,8 @@ pub struct ListInterestCategoriesQueryRequestBuilder {
     count: Option<i64>,
     offset: Option<i64>,
     r#type: Option<String>,
-    sort_field: Option<ListInterestCategoriesRequestSortField>,
-    sort_dir: Option<ListInterestCategoriesRequestSortDir>,
+    sort_field: Option<ListInterestCategoriesListsRequestSortField>,
+    sort_dir: Option<ListInterestCategoriesListsRequestSortDir>,
 }
 
 impl ListInterestCategoriesQueryRequestBuilder {
@@ -72,12 +72,12 @@ impl ListInterestCategoriesQueryRequestBuilder {
         self
     }
 
-    pub fn sort_field(mut self, value: ListInterestCategoriesRequestSortField) -> Self {
+    pub fn sort_field(mut self, value: ListInterestCategoriesListsRequestSortField) -> Self {
         self.sort_field = Some(value);
         self
     }
 
-    pub fn sort_dir(mut self, value: ListInterestCategoriesRequestSortDir) -> Self {
+    pub fn sort_dir(mut self, value: ListInterestCategoriesListsRequestSortDir) -> Self {
         self.sort_dir = Some(value);
         self
     }

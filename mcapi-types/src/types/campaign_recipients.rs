@@ -20,6 +20,9 @@ pub struct CampaignRecipients {
     /// A description of the [segment](https://mailchimp.com/help/save-and-manage-segments/) used for the campaign. Formatted as a string marked up with HTML.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub segment_text: Option<String>,
+    /// The segments the campaign is sent to or excludes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub segments: Option<CampaignRecipientsSegments>,
 }
 
 impl CampaignRecipients {
@@ -36,6 +39,7 @@ pub struct CampaignRecipientsBuilder {
     recipient_count: Option<i64>,
     segment_opts: Option<CampaignRecipientsSegmentOpts>,
     segment_text: Option<String>,
+    segments: Option<CampaignRecipientsSegments>,
 }
 
 impl CampaignRecipientsBuilder {
@@ -64,6 +68,11 @@ impl CampaignRecipientsBuilder {
         self
     }
 
+    pub fn segments(mut self, value: CampaignRecipientsSegments) -> Self {
+        self.segments = Some(value);
+        self
+    }
+
     /// Consumes the builder and constructs a [`CampaignRecipients`].
     /// This method will fail if any of the following fields are not set:
     /// - [`list_id`](CampaignRecipientsBuilder::list_id)
@@ -74,6 +83,7 @@ impl CampaignRecipientsBuilder {
             recipient_count: self.recipient_count,
             segment_opts: self.segment_opts,
             segment_text: self.segment_text,
+            segments: self.segments,
         })
     }
 }

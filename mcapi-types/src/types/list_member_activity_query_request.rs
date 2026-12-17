@@ -13,7 +13,7 @@ pub struct ListMemberActivityQueryRequest {
     pub exclude_fields: Vec<Option<String>>,
     /// A comma seperated list of actions to return.
     #[serde(default)]
-    pub action: Vec<Option<ListMemberActivityRequestActionItem>>,
+    pub action: Vec<Option<ListMemberActivityListsRequestActionItem>>,
 }
 
 impl ListMemberActivityQueryRequest {
@@ -27,7 +27,7 @@ impl ListMemberActivityQueryRequest {
 pub struct ListMemberActivityQueryRequestBuilder {
     fields: Option<Vec<Option<String>>>,
     exclude_fields: Option<Vec<Option<String>>>,
-    action: Option<Vec<Option<ListMemberActivityRequestActionItem>>>,
+    action: Option<Vec<Option<ListMemberActivityListsRequestActionItem>>>,
 }
 
 impl ListMemberActivityQueryRequestBuilder {
@@ -41,7 +41,7 @@ impl ListMemberActivityQueryRequestBuilder {
         self
     }
 
-    pub fn action(mut self, value: Vec<Option<ListMemberActivityRequestActionItem>>) -> Self {
+    pub fn action(mut self, value: Vec<Option<ListMemberActivityListsRequestActionItem>>) -> Self {
         self.action = Some(value);
         self
     }

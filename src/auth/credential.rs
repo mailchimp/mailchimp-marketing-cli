@@ -32,7 +32,14 @@ use crate::auth::keyring_store::active_store;
 type CredentialClosure = Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
 /// How an auth credential's value is resolved at request time.
+///
+/// `#[non_exhaustive]`: new rungs get added as the credential chain grows
+/// (`KeyringField` was the most recent), and a hand-authored `custom.rs`
+/// matching every variant would otherwise fail to compile on each addition.
+/// Downstream matches need a `_` arm; construction goes through the
+/// constructors below rather than struct literals.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum AuthCredentialSource {
     /// Read from a process environment variable. Surrounding whitespace is
     /// trimmed; returns `None` if unset, empty, or whitespace-only —
@@ -79,12 +86,39 @@ pub enum AuthCredentialSource {
         /// Account name within the service — typically the auth scheme name.
         account: String,
     },
+    /// Read one field out of a JSON object stored in a single keyring entry.
+    ///
+    /// Exists for HTTP basic, whose two halves must be stored together. One
+    /// entry rather than two (`…:username` / `…:password`) because the OS
+    /// keychain prompts per item: two entries means two prompts for one
+    /// logical credential, on every request that has to unlock them.
+    ///
+    /// A non-JSON value, or JSON missing the field, resolves to `None` —
+    /// the same as an absent entry. That keeps a hand-written or
+    /// pre-existing raw-string entry from surfacing as a username.
+    KeyringField {
+        service: String,
+        account: String,
+        /// Key to read out of the stored JSON object (`username` / `password`).
+        field: String,
+    },
     /// No source bound. The provider will report itself as unable to
     /// satisfy requests.
     Missing,
 }
 
 impl AuthCredentialSource {
+    /// The half of an HTTP Basic credential the scheme omits (`omit: true`):
+    /// always sent as `""` and never collected, stored or prompted for.
+    pub fn omitted() -> Self {
+        AuthCredentialSource::Literal(String::new())
+    }
+
+    /// Whether this is an [`omitted`](Self::omitted) Basic half.
+    pub fn is_omitted(&self) -> bool {
+        matches!(self, AuthCredentialSource::Literal(value) if value.is_empty())
+    }
+
     pub fn from_env(var_name: impl Into<String>) -> Self {
         AuthCredentialSource::Env(var_name.into())
     }
@@ -124,6 +158,20 @@ impl AuthCredentialSource {
         AuthCredentialSource::Keyring {
             service: service.into(),
             account: account.into(),
+        }
+    }
+
+    /// Bind to one field of a JSON object stored at `(service, account)`.
+    /// See [`AuthCredentialSource::KeyringField`].
+    pub fn keyring_field(
+        service: impl Into<String>,
+        account: impl Into<String>,
+        field: impl Into<String>,
+    ) -> Self {
+        AuthCredentialSource::KeyringField {
+            service: service.into(),
+            account: account.into(),
+            field: field.into(),
         }
     }
 
@@ -180,13 +228,52 @@ impl AuthCredentialSource {
             AuthCredentialSource::Closure(f, _) => {
                 f().filter(|v| !v.is_empty()).map(SecretString::from)
             }
-            AuthCredentialSource::Keyring { service, account } => active_store()
-                .get(service, account)?
+            AuthCredentialSource::Keyring { service, account } => read_keyring(service, account)?
+                .filter(|v| !v.is_empty())
+                .map(SecretString::from),
+            AuthCredentialSource::KeyringField {
+                service,
+                account,
+                field,
+            } => read_keyring(service, account)?
+                .as_deref()
+                .and_then(read_json_field(field))
                 .filter(|v| !v.is_empty())
                 .map(SecretString::from),
             AuthCredentialSource::Missing => None,
         };
         Ok(value)
+    }
+
+    /// True when a keyring-backed rung of this source currently holds a value —
+    /// i.e. the credential is one the user stored (`auth login` /
+    /// `profiles set`), not one supplied by env, flag, file or literal.
+    ///
+    /// Lossy by the same rule as [`resolve`](Self::resolve), which it is built
+    /// on: an unreadable keychain (a denied macOS prompt) is indistinguishable
+    /// from an empty account, so both answer `false`. For the `--profile`
+    /// preference pass that means a denial falls through to an ambient
+    /// env-backed scheme instead of surfacing the keychain error — the same
+    /// outcome the pre-preference `has_credentials()` probe produced, since it
+    /// is equally `resolve`-based. Making selection report the distinction
+    /// needs a fallible predicate on
+    /// [`AuthProvider`](crate::auth::AuthProvider); until then the error does
+    /// still surface whenever the stored scheme *is* the one selected, because
+    /// `apply` resolves through [`try_resolve`](Self::try_resolve).
+    pub fn has_stored_value(&self) -> bool {
+        match self {
+            AuthCredentialSource::Keyring { .. }
+            | AuthCredentialSource::KeyringField { .. } => self.resolve().is_some(),
+            AuthCredentialSource::Chain(sources) => {
+                sources.iter().any(|source| source.has_stored_value())
+            }
+            AuthCredentialSource::Env(_)
+            | AuthCredentialSource::Cli(_)
+            | AuthCredentialSource::File(_)
+            | AuthCredentialSource::Literal(_)
+            | AuthCredentialSource::Closure(_, _)
+            | AuthCredentialSource::Missing => false,
+        }
     }
 
     /// The environment-variable name backing this source, if it is an
@@ -227,6 +314,14 @@ impl AuthCredentialSource {
                     "keyring entry {service}:{account} (populated by `{service} auth login`)"
                 )]
             }
+            AuthCredentialSource::KeyringField {
+                service,
+                account,
+                field,
+            } => vec![format!(
+                "{field} from keyring entry {service}:{account} \
+                 (populated by `{service} auth login`)"
+            )],
             AuthCredentialSource::Literal(_)
             | AuthCredentialSource::Closure(_, None)
             | AuthCredentialSource::Missing => Vec::new(),
@@ -243,22 +338,20 @@ impl AuthCredentialSource {
     /// exist. Naming only what actually resolved makes the message true, and
     /// lets the caller decide whether shadowing is even possible.
     ///
-    /// Resolution cost is paid only on the error path. `Cli` sources always
-    /// report empty (they resolve post-finalize, so `try_resolve` cannot see
-    /// them) and `Closure` sources are reported without invoking the closure —
-    /// re-running it here could have side effects, and it has already run
-    /// during `apply()`.
+    /// Resolution cost is paid only on the error path. A `Cli` source reports
+    /// empty: [`finalize`](Self::finalize) turns every flag that was passed
+    /// into a hinted `Closure`, so one still `Cli` was not given. Hinted
+    /// closures (passed flags, a profile's client id, a cached token) are
+    /// built around a value and reported without invoking them; unhinted
+    /// ones are user resolvers, invoked like any other source.
     pub fn populated_credential_hints(&self) -> Vec<String> {
         match self {
             AuthCredentialSource::Chain(sources) => sources
                 .iter()
                 .flat_map(|s| s.populated_credential_hints())
                 .collect(),
-            // Can't be checked here without side effects or post-finalize
-            // state; keep them so the user still sees a source they can use.
-            AuthCredentialSource::Cli(_) | AuthCredentialSource::Closure(_, Some(_)) => {
-                self.credential_hints()
-            }
+            AuthCredentialSource::Cli(_) => Vec::new(),
+            AuthCredentialSource::Closure(_, Some(_)) => self.credential_hints(),
             // `try_resolve` rather than `resolve`: a keyring entry that exists
             // but could not be read (denied prompt) is *configured*, and saying
             // otherwise would send the user looking in the wrong place.
@@ -267,6 +360,34 @@ impl AuthCredentialSource {
                 Ok(None) => Vec::new(),
             },
         }
+    }
+
+    /// The hints of the source [`try_resolve`](Self::try_resolve) takes the
+    /// value from: the first one in a chain that resolves. An omitted `--flag`
+    /// still has a hint, so the chain checks values, not hints.
+    pub fn sent_credential_hints(&self) -> Vec<String> {
+        match self {
+            AuthCredentialSource::Chain(sources) => sources
+                .iter()
+                .find(|s| matches!(s.try_resolve(), Ok(Some(_))))
+                .map(|s| s.sent_credential_hints())
+                .unwrap_or_default(),
+            _ => self.populated_credential_hints(),
+        }
+    }
+
+    /// Whether more than one source in this chain holds a value, so the
+    /// first is shadowing the rest. Unhinted closures (user resolvers) are
+    /// not counted: they are not invoked just to answer this.
+    pub fn is_shadowed(&self) -> bool {
+        fn count(source: &AuthCredentialSource) -> usize {
+            match source {
+                AuthCredentialSource::Chain(sources) => sources.iter().map(count).sum(),
+                AuthCredentialSource::Closure(_, None) => 0,
+                other => usize::from(!other.populated_credential_hints().is_empty()),
+            }
+        }
+        count(self) > 1
     }
 
     /// Recursively collect every CLI arg name this source references.
@@ -294,6 +415,7 @@ impl AuthCredentialSource {
             | AuthCredentialSource::Literal(_)
             | AuthCredentialSource::Closure(_, _)
             | AuthCredentialSource::Keyring { .. }
+            | AuthCredentialSource::KeyringField { .. }
             | AuthCredentialSource::Missing => {}
         }
     }
@@ -306,7 +428,18 @@ impl AuthCredentialSource {
     /// Pass-through for non-`Cli` variants. Recurses into `Chain`.
     pub fn finalize(self, matches: &Arc<clap::ArgMatches>) -> Self {
         match self {
+            // A flag that was not passed stays `Cli`, which resolves to
+            // nothing but keeps its hint, so `populated_credential_hints` can
+            // tell a given flag from an omitted one without running a closure.
             AuthCredentialSource::Cli(name) => {
+                let given = matches
+                    .try_get_one::<String>(&name)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|v| !v.is_empty());
+                if !given {
+                    return AuthCredentialSource::Cli(name);
+                }
                 let m = Arc::clone(matches);
                 let hint = format!("--{name} flag");
                 AuthCredentialSource::Closure(
@@ -344,6 +477,11 @@ impl std::fmt::Debug for AuthCredentialSource {
             AuthCredentialSource::Keyring { service, account } => {
                 write!(f, "Keyring({service}:{account})")
             }
+            AuthCredentialSource::KeyringField {
+                service,
+                account,
+                field,
+            } => write!(f, "KeyringField({service}:{account}.{field})"),
             AuthCredentialSource::Missing => write!(f, "Missing"),
         }
     }
@@ -352,6 +490,71 @@ impl std::fmt::Debug for AuthCredentialSource {
 /// Read a credential file: expand `~`, trim trailing whitespace, treat
 /// empty content / missing files as `None`. Result is wrapped in
 /// [`SecretString`] so the file contents can't leak through Debug.
+/// Extract `field` from a JSON object, as a closure so the caller can
+/// `and_then` it onto an `Option<&str>`.
+///
+/// Only string values are returned: a numeric or nested value is not a
+/// credential, and coercing one would produce a header the server rejects
+/// for reasons the user cannot see.
+fn read_json_field(field: &str) -> impl Fn(&str) -> Option<String> + '_ {
+    move |raw| {
+        serde_json::from_str::<serde_json::Value>(raw)
+            .ok()?
+            .get(field)?
+            .as_str()
+            .map(str::to_string)
+    }
+}
+
+/// Read a keyring entry and let `profiles.toml` copy its public identifiers,
+/// so `profiles list` / `show` / `current` never have to read it themselves.
+pub(crate) fn read_keyring(service: &str, account: &str) -> Result<Option<String>, CliError> {
+    let store = active_store();
+    let value = store
+        .get(service, account)
+        .inspect_err(|_| note_keyring_read_failed(account, store.backend_label()))?;
+    if store.answers_from_storage(account) {
+        crate::profiles::note_read_credential(service, account, value.as_deref());
+    }
+    Ok(value)
+}
+
+/// A keyring entry that exists but could not be read: a denied or cancelled
+/// OS prompt, or a locked keychain.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct KeyringReadFailure {
+    pub account: String,
+    pub backend: String,
+}
+
+thread_local! {
+    /// The first unreadable entry since the last
+    /// [`clear_keyring_read_failure`]. Probing reads
+    /// ([`AuthCredentialSource::resolve`]) treat it as "no credential", so
+    /// without this the user is told to set a credential they already saved.
+    static KEYRING_READ_FAILURE: std::cell::RefCell<Option<KeyringReadFailure>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn note_keyring_read_failed(account: &str, backend: String) {
+    KEYRING_READ_FAILURE.with_borrow_mut(|slot| {
+        slot.get_or_insert_with(|| KeyringReadFailure {
+            account: account.to_string(),
+            backend,
+        });
+    });
+}
+
+pub(crate) fn clear_keyring_read_failure() {
+    KEYRING_READ_FAILURE.with_borrow_mut(|slot| *slot = None);
+}
+
+/// The keyring read on this thread that failed since the last
+/// [`clear_keyring_read_failure`], if any.
+pub(crate) fn keyring_read_failure() -> Option<KeyringReadFailure> {
+    KEYRING_READ_FAILURE.with_borrow(Clone::clone)
+}
+
 fn read_credential_file(path: &Path) -> Option<SecretString> {
     let expanded = expand_home(path);
     let raw = std::fs::read_to_string(&expanded).ok()?;
@@ -392,6 +595,47 @@ fn home_dir() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .filter(|p| !p.as_os_str().is_empty())
+}
+
+/// The credential sources a scheme reads, grouped for `auth status`.
+///
+/// [`required`](Self::required) slots are ANDed: each inner `Vec` is one
+/// slot (e.g. the client id) listing the sources tried for it in
+/// precedence order, and every slot must resolve for the scheme to
+/// authenticate. [`alternatives`](Self::alternatives) are ORed against
+/// the whole set — any one of them satisfies the scheme on its own. A
+/// cached OAuth access token is the motivating case: it authenticates
+/// without the client-id/secret pair that would mint it, but the pair
+/// still has to be reported so a user can see whether their env vars
+/// were picked up.
+#[derive(Clone, Debug, Default)]
+pub struct CredentialSlots {
+    /// Slots that must *all* resolve. Empty means "nothing declared".
+    pub required: Vec<Vec<AuthCredentialSource>>,
+    /// Sources that each independently satisfy the whole scheme.
+    pub alternatives: Vec<AuthCredentialSource>,
+}
+
+impl CredentialSlots {
+    /// Build from the required slots alone.
+    pub fn required(slots: impl IntoIterator<Item = Vec<AuthCredentialSource>>) -> Self {
+        Self {
+            required: slots.into_iter().collect(),
+            alternatives: Vec::new(),
+        }
+    }
+
+    /// Add a source that satisfies the scheme on its own.
+    pub fn with_alternative(mut self, source: AuthCredentialSource) -> Self {
+        self.alternatives.push(source);
+        self
+    }
+
+    /// `true` when the provider declared no sources at all — the status
+    /// surface reports such a scheme as opaque.
+    pub fn is_empty(&self) -> bool {
+        self.required.is_empty() && self.alternatives.is_empty()
+    }
 }
 
 #[cfg(test)]
@@ -788,6 +1032,50 @@ mod tests {
         assert_eq!(resolved(&s), None);
     }
 
+    #[test]
+    #[serial_test::serial]
+    fn has_stored_value_is_true_for_populated_keyring_entry() {
+        use crate::auth::keyring_store::{set_active_store, KeyringStore, MockKeyringStore};
+        let mock = Arc::new(MockKeyringStore::new());
+        mock.set("svc", "OAuth2", "stashed-token").unwrap();
+        set_active_store(mock);
+
+        assert!(AuthCredentialSource::keyring("svc", "OAuth2").has_stored_value());
+    }
+
+    #[test]
+    fn has_stored_value_is_false_for_env_source() {
+        assert!(!AuthCredentialSource::from_env("AUTH_TOKEN").has_stored_value());
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn has_stored_value_finds_keyring_entry_inside_chain() {
+        use crate::auth::keyring_store::{set_active_store, KeyringStore, MockKeyringStore};
+        let mock = Arc::new(MockKeyringStore::new());
+        mock.set("svc", "OAuth2", "stashed-token").unwrap();
+        set_active_store(mock);
+
+        let source = AuthCredentialSource::any([
+            AuthCredentialSource::from_env("AUTH_TOKEN"),
+            AuthCredentialSource::keyring("svc", "OAuth2"),
+        ]);
+        assert!(source.has_stored_value());
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn has_stored_value_is_false_for_empty_keyring_chain() {
+        use crate::auth::keyring_store::{set_active_store, MockKeyringStore};
+        set_active_store(Arc::new(MockKeyringStore::new()));
+
+        let source = AuthCredentialSource::any([
+            AuthCredentialSource::from_env("AUTH_TOKEN"),
+            AuthCredentialSource::keyring("svc", "OAuth2"),
+        ]);
+        assert!(!source.has_stored_value());
+    }
+
     /// A store that fails every read, standing in for a denied OS keychain
     /// prompt (`keyring::Error::PlatformFailure` on macOS).
     #[derive(Debug)]
@@ -906,5 +1194,39 @@ mod tests {
         let matches = Arc::new(cmd.try_get_matches_from(vec!["test"]).unwrap());
         let s = AuthCredentialSource::cli("api-token").finalize(&matches);
         assert_eq!(s.credential_hints(), vec!["--api-token flag"]);
+    }
+
+    fn token_flag_matches(args: &[&str]) -> Arc<clap::ArgMatches> {
+        let cmd = clap::Command::new("test")
+            .arg(clap::Arg::new("api-token").long("api-token").num_args(1));
+        Arc::new(cmd.try_get_matches_from(args).unwrap())
+    }
+
+    #[test]
+    fn omitted_flag_is_not_populated_and_not_sent() {
+        let s = AuthCredentialSource::any([
+            AuthCredentialSource::cli("api-token"),
+            AuthCredentialSource::literal("from-literal"),
+        ])
+        .finalize(&token_flag_matches(&["test"]));
+        assert!(!s
+            .populated_credential_hints()
+            .contains(&"--api-token flag".to_string()));
+        assert!(s.sent_credential_hints().is_empty());
+        assert!(!s.is_shadowed());
+    }
+
+    #[test]
+    fn passed_flag_is_populated_sent_and_counts_toward_shadowing() {
+        // Unique name: no other test reads or writes it.
+        std::env::set_var("__FERN_TEST_FLAG_SHADOW_ENV", "from-env");
+        let s = AuthCredentialSource::any([
+            AuthCredentialSource::cli("api-token"),
+            AuthCredentialSource::from_env("__FERN_TEST_FLAG_SHADOW_ENV"),
+        ])
+        .finalize(&token_flag_matches(&["test", "--api-token", "t"]));
+        assert_eq!(s.sent_credential_hints(), vec!["--api-token flag"]);
+        assert!(s.is_shadowed());
+        std::env::remove_var("__FERN_TEST_FLAG_SHADOW_ENV");
     }
 }

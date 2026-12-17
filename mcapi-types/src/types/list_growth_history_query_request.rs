@@ -19,10 +19,10 @@ pub struct ListGrowthHistoryQueryRequest {
     pub offset: Option<i64>,
     /// Returns files sorted by the specified field.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_field: Option<ListGrowthHistoryRequestSortField>,
+    pub sort_field: Option<ListGrowthHistoryListsRequestSortField>,
     /// Determines the order direction for sorted results.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sort_dir: Option<ListGrowthHistoryRequestSortDir>,
+    pub sort_dir: Option<ListGrowthHistoryListsRequestSortDir>,
 }
 
 impl ListGrowthHistoryQueryRequest {
@@ -38,8 +38,8 @@ pub struct ListGrowthHistoryQueryRequestBuilder {
     exclude_fields: Option<Vec<Option<String>>>,
     count: Option<i64>,
     offset: Option<i64>,
-    sort_field: Option<ListGrowthHistoryRequestSortField>,
-    sort_dir: Option<ListGrowthHistoryRequestSortDir>,
+    sort_field: Option<ListGrowthHistoryListsRequestSortField>,
+    sort_dir: Option<ListGrowthHistoryListsRequestSortDir>,
 }
 
 impl ListGrowthHistoryQueryRequestBuilder {
@@ -63,12 +63,12 @@ impl ListGrowthHistoryQueryRequestBuilder {
         self
     }
 
-    pub fn sort_field(mut self, value: ListGrowthHistoryRequestSortField) -> Self {
+    pub fn sort_field(mut self, value: ListGrowthHistoryListsRequestSortField) -> Self {
         self.sort_field = Some(value);
         self
     }
 
-    pub fn sort_dir(mut self, value: ListGrowthHistoryRequestSortDir) -> Self {
+    pub fn sort_dir(mut self, value: ListGrowthHistoryListsRequestSortDir) -> Self {
         self.sort_dir = Some(value);
         self
     }
